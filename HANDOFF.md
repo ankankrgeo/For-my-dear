@@ -1,0 +1,114 @@
+# Handoff — New Year 2027 Keepsake
+
+## 1. Current Status
+
+- Complete, static-hostable single-page keepsake: sealed local-time countdown → midnight curtain → memories zine, voice notes, wax-sealed letter, and locally saved wish. Live at **https://ankankrgeo.github.io/** (GitHub Pages; `main` auto-deploys via `.github/workflows/deploy.yml`). Audio/touch final code: `255b0d9`; the handoff/cleanup commit follows it.
+- Verified green: `npx tsc --noEmit` and `npm run build` (last build: JS ~116 KB gzip, CSS ~23 KB gzip). Full SFX, BGM, voice playback, touch FX, accessibility, mobile ergonomics, and reduced-motion support are already built.
+- **Not content-ready yet:** every caption, transcript, letter paragraph, and name is sample copy, and `public/media/photos/` + `public/media/voicenotes/` contain only `.gitkeep`. Personalization is the only required work before sending the link.
+
+## 2. Repo Map
+
+- `src/data/content.ts` — the single source for all copy, memories, voice-note metadata/transcripts, letter, wish wording, media paths, and `bgmUrl`.
+- `public/media/photos/` — drop-in photos (currently `.gitkeep` only); `public/media/voicenotes/` — drop-in recordings; create `public/media/music/` only if using `bgmUrl`.
+- `src/App.tsx`, `src/components/` — threshold/opened state, header, sections, lightbox, letter, wish, audio toggles; `src/components/plates/` holds authored SVG fallback art.
+- `src/audio/` — `soundEngine.ts` (UI SFX), `bgmEngine.ts` (procedural score/file override), `voiceEngine.ts` (voice-note player).
+- `src/hooks/` + `src/lib/` — countdown, modal, reduced motion, scroll reveal, sound wiring/ducking, storage keys, time/date helpers.
+- `src/styles/` — self-hosted-font styling and tokens: `tokens.css`, `base.css`, `header.css`, `hero.css`, `plates.css`, `memories.css`, `voice.css`, `letter.css`, `footer.css`, `atmosphere.css`, `tactile.css`.
+- `tests/` — six real Playwright specs (a11y/axe, ergonomics, memories, threshold, voice, letter/wish); `playwright.config.ts`, `package.json`, `vite.config.ts`, `tsconfig.json`.
+- `.github/workflows/deploy.yml` — build + GitHub Pages deploy. `MEDIA_GUIDE.md` — detailed media/copy walkthrough; `PRODUCT.md` + `DESIGN.md` — product/visual specs.
+
+## 3. Personalization Guide (Main Next Step)
+
+All editorial changes live in **`src/data/content.ts`** (`export const content: KeepsakeContent`); component code needs no changes for copy or media swaps.
+
+### Photos — `public/media/photos/`
+
+| File to drop (current default) | `aspect` | `shape` | Grid role |
+|---|---|---|---|
+| `01-last-chai-of-2026.webp` | `4 / 5` | `portrait` | Item 0 = hero/cover plate + first zine card |
+| `02-monsoon-and-nowhere-to-be.webp` | `3 / 2` | `landscape` | wide card |
+| `03-the-long-way-home.webp` | `3 / 4` | `tall` | tall card |
+| `04-sunday-kitchen-no-recipe.webp` | `1 / 1` | `square` | square card |
+| `05-diwali-on-the-balcony.webp` | `4 / 3` | `landscape` | landscape card |
+| `06-the-night-we-talked-until-morning.webp` | `4 / 5` | `portrait` | closing portrait |
+
+Recommended: WebP (quality ~80) or JPG, 1200–2000 px long edge, under ~400 KB each. JPG works by changing that memory's `file` to `.jpg`; `src` overrides the full path/URL (set `file: ''`). If cropping changes, update `aspect` and `shape`. Always rewrite `alt` for the real photo.
+
+```ts
+interface Memory {
+  id: string; title: string;
+  date: string;                 // ISO YYYY-MM-DD, rendered timezone-safe
+  chapter?: string;             // optional season/tag beside the date
+  caption: string; marginNote?: string;
+  file: string;                 // filename inside media.photosBase
+  src?: string;                 // optional full URL/path override
+  alt: string; aspect: string;  // e.g. '4 / 5'
+  shape: 'portrait' | 'tall' | 'square' | 'landscape' | 'panorama';
+  plate: {
+    motif: 'chai' | 'rain' | 'road' | 'kitchen' | 'diwali' | 'dawn';
+    tone: 'oxblood' | 'moss' | 'ochre' | 'slate' | 'ember' | 'umber';
+    label: string;              // fallback plate caption if image is missing
+  };
+}
+```
+
+Edit the six objects in `content.memories.items` (order matters; item 0 is featured). Keep their `id`s stable; `plate` only drives the engraved fallback behind/instead of a real photo.
+
+### Voice notes — `public/media/voicenotes/`
+
+Current sample filenames: `01-before-i-lose-my-nerve.m4a` (154 s), `02-on-ordinary-tuesdays.mp3` (108 s), `03-a-small-promise-for-2027.m4a` (171 s). Drop real recordings here: `.m4a` (AAC-LC, ideal from iPhone Voice Memos) or `.mp3`, 96–128 kbps mono, 1–3 minutes each. If extensions change, update `file` in `content.voice.items`.
+
+```ts
+interface VoiceNote {
+  id: string; number: string; title: string;
+  date: string;                 // ISO YYYY-MM-DD
+  file: string; src?: string;   // filename inside media.voicenotesBase, or override
+  duration: number;             // fallback seconds only; real file duration overrides
+  summary: string;
+  transcript: string[];         // one string per paragraph in "Read the note"
+  demoSeed: number;             // fallback waveform/tone seed only
+}
+```
+
+Missing files fall back to a gentle synthesized sample tone; real files supply duration, decoded waveform peaks, and normal playback automatically. Update `transcript` to match what is actually said.
+
+### Letter copy — `content.letter`
+
+Fields: `titleLead`, `titleAccent`, `intro`, `envelopeTo`, `envelopeFrom`, `envelopeHint`, `envelopeAction`, `envelopeOpening`, `letterStamp`, `salutation`, `paragraphs: string[]`, `closing`, `signature`, `postscript`, `footMark`, `tuckAway`. Replace `paragraphs` with the real letter (one string per paragraph; any count flows in the existing 60–65ch typeset layout).
+
+### Wishes — `content.wish` + local storage
+
+Fields: `titleLead`, `titleAccent`, `intro`, `prompt`, `label`, `placeholder`, `helper`, `action`, `sealing`, `sealedLabel`, `sealedNote`, `sealedOn`, `sessionOnly`, `rewrite`, `clear`, `confirmation`, `storageWarning`, `emptyHint`. The visitor's wish is entered at runtime, saved only in their browser at `localStorage['rinky-2027-wish-v1']`, capped at 280 chars (`WISH_MAX_LENGTH` in `src/lib/storage.ts`), with rewrite/clear and a storage-blocked fallback. No backend or cookies.
+
+### Other copy, countdown & preview
+
+- Names/site/hero/threshold/footer/UI labels live in `content.people`, `content.site`, `content.hero`, `content.threshold`, `content.preview`, `content.sound`, `content.music`, `content.footer`, `content.ui` in the same file (see `MEDIA_GUIDE.md` for the field table).
+- Countdown target is `NEW_YEAR_TARGET` in `src/lib/time.ts` = `2027-01-01T00:00:00` in the visitor's local timezone. Plain URL is sealed until then; **`?preview=true`** opens the 2027 keepsake for testing. The header `Opened / Sealed` pill flips states and syncs the query param. Send Rinky the plain URL (no preview param).
+- Optional BGM override: `content.media.bgmUrl` is `''` by default and plays the built-in procedural score. To use a custom loop, put an `.m4a`/`.mp3` in `public/media/music/` (create the folder) and set `bgmUrl: '/media/music/your-track.mp3'`. It loops through the same music toggle, mute, visibility, and voice-ducking fades; if loading fails, the procedural score takes over. Leave empty unless a custom track is ready.
+
+## 4. Locked / Do-Not-Touch Systems
+
+Do **not** refactor or edit these during personalization unless explicitly asked:
+
+- **Visual design/layout:** `src/styles/*`, `src/components/*` (including `src/components/plates/*`, `TouchEffects.tsx`), `src/App.tsx`, `src/main.tsx`; specs in `DESIGN.md`, `PRODUCT.md`, `.impeccable/config.json`, `.impeccable/surfaces/home.md`. The visual system is finished and verified.
+- **SFX engine:** `src/audio/soundEngine.ts` — tuned click-free envelopes (≥10 ms attack, 18 ms linear landing, stop +30 ms), `latencyHint: 'balanced'`, SFX level `0.78`, master `0.82`, limiter `(-8 dB, knee 12, ratio 4, attack 5 ms, release 150 ms)`, 40/45 ms tap/touch/detent debounce, 6-voice cap.
+- **BGM engine:** `src/audio/bgmEngine.ts` — 70 BPM Fmaj7→Dm9→Bbmaj7→C6/9 procedural score, 25 ms / 100 ms lookahead scheduler, single shared filter/bus + filtered ping-pong ambience (`0.32 / 0.30`), 2 s gesture fade-in, hidden-tab pause, optional `bgmUrl` handoff; already crackle-fixed.
+- **Voice engine + auto-ducking:** `src/audio/voiceEngine.ts`, `src/hooks/useSoundEngine.ts`, `src/components/VoiceCard.tsx`, `WaveformScrubber.tsx`, `SoundToggle.tsx`, `MusicToggle.tsx`. Voice-note playback ducks UI SFX to 0 (~35 ms) and BGM to 0 (350 ms), returning BGM over ~1.2 s; toggles persist in `localStorage`. Do not alter.
+- **Touch FX canvas:** `src/components/TouchEffects.tsx` + `src/styles/tactile.css` — fixed DPR canvas, ripples, stardust, throttled glide motes, 380 ms hold bloom, surface sheen/press motion, passive listeners, reduced-motion fallback, zero idle rAF. Do not alter.
+- **Tests/config:** `tests/*`, `playwright.config.ts`, `vite.config.ts`, `tsconfig.json`, `package.json`, `.github/workflows/deploy.yml`. Keep tests; don't commit `.impeccable/review/` or `test-results/` (ignored QA scratch).
+
+## 5. Quick Commands
+
+```powershell
+npm install                         # once on a fresh machine
+npx tsc --noEmit                    # TypeScript check (also: npm run typecheck)
+npm run build                       # type-check + production bundle -> dist/
+npm run preview                     # http://127.0.0.1:4173 (add ?preview=true)
+npm run dev                         # http://127.0.0.1:5173 (only if visual work needs it)
+npx playwright install chromium     # first time only
+npm run test:e2e                    # Playwright desktop + mobile specs (incl. axe)
+git push origin main                # CI builds and deploys dist/ to GitHub Pages
+```
+
+- Production URL: **https://ankankrgeo.github.io/** · opened preview: **https://ankankrgeo.github.io/?preview=true**
+- Deploy is automatic on push to `main`; no manual upload needed. Media URLs are root-relative, so keep the site at the domain root.

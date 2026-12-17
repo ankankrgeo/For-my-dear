@@ -9,4 +9,6 @@ Thumbs.db
 playwright-report
 test-results
 .impeccable/review
+.impeccable/mocks
 .impeccable/config.local.json
+*.log
