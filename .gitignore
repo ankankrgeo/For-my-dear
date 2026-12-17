@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-ssr
+*.local
+.DS_Store
+Thumbs.db
+.vite
+*.tsbuildinfo
+playwright-report
+test-results
+.impeccable/review
+.impeccable/config.local.json
