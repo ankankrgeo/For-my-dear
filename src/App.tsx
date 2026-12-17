@@ -6,6 +6,7 @@ import { Footer } from './components/Footer';
 import { MidnightCurtain } from './components/MidnightCurtain';
 import { SiteHeader } from './components/SiteHeader';
 import { ThresholdView } from './components/ThresholdView';
+import { TouchEffects } from './components/TouchEffects';
 import { content } from './data/content';
 import { useCountdown } from './hooks/useCountdown';
 import { useSoundscape } from './hooks/useSoundEngine';
@@ -123,6 +124,7 @@ export default function App() {
       </div>
 
       <MidnightCurtain active={curtainOpen} onDone={handleCurtainDone} onLift={handleCurtainLift} />
+      <TouchEffects />
     </div>
   );
 }

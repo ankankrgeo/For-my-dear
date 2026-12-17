@@ -309,11 +309,11 @@
   transition:
     background-color var(--dur-fast) var(--ease-soft),
     border-color var(--dur-fast) var(--ease-soft),
-    transform var(--dur-fast) var(--ease-soft);
+    transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .voice-card__play:active {
-  transform: scale(0.95);
+  transform: scale(0.96);
 }
 
 .voice-card.is-playing .voice-card__play {
@@ -505,7 +505,8 @@
   transition:
     background-color var(--dur-fast) var(--ease-soft),
     border-color var(--dur-fast) var(--ease-soft),
-    color var(--dur-fast) var(--ease-soft);
+    color var(--dur-fast) var(--ease-soft),
+    transform 190ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .player-tool--speed {
@@ -547,7 +548,9 @@
   font-weight: 600;
   letter-spacing: 0.005em;
   line-height: 1.2;
-  transition: color var(--dur-fast) var(--ease-soft);
+  transition:
+    color var(--dur-fast) var(--ease-soft),
+    transform 190ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .voice-card__toggle svg {
@@ -597,11 +600,11 @@
 }
 
 .player-tool:active {
-  transform: scale(0.93);
+  transform: scale(0.975);
 }
 
 .voice-card__toggle:active {
-  transform: translateY(1px);
+  transform: scale(0.975);
 }
 
 @media (hover: hover) and (pointer: fine) {

@@ -20,6 +20,7 @@ import './styles/memories.css';
 import './styles/voice.css';
 import './styles/letter.css';
 import './styles/footer.css';
+import './styles/tactile.css';
 
 import App from './App';
 

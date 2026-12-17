@@ -372,7 +372,7 @@
 }
 
 .envelope-trigger:active .envelope {
-  transform: rotate(0.4deg) translateY(-2px);
+  transform: rotate(0.4deg) translateY(-2px) scale(0.975);
 }
 
 .envelope-trigger:active .envelope__seal {
@@ -617,7 +617,8 @@
   transition:
     background-color var(--dur-fast) var(--ease-soft),
     border-color var(--dur-fast) var(--ease-soft),
-    color var(--dur-fast) var(--ease-soft);
+    color var(--dur-fast) var(--ease-soft),
+    transform 190ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @media (hover: hover) and (pointer: fine) {

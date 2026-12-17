@@ -1,0 +1,171 @@
+/* ==========================================================================
+   Tactile surfaces - pointer sheen and springy press-in
+   Complements the global TouchEffects canvas without changing layout.
+   ========================================================================== */
+
+.touch-effects {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+:where(
+    .btn,
+    .icon-button,
+    .preview-toggle,
+    .audio-toggle,
+    .menu-trigger,
+    .player-tool,
+    .voice-card__toggle,
+    .lightbox__nav,
+    .letter__tuck,
+    .site-footer__top
+  ) {
+  position: relative;
+}
+
+.btn,
+.icon-button,
+.preview-toggle,
+.audio-toggle,
+.menu-trigger,
+.player-tool,
+.voice-card__play,
+.voice-card__toggle,
+.lightbox__nav,
+.letter__tuck,
+.site-footer__top,
+.memory__open,
+.voice-card,
+.envelope-trigger {
+  --x: 50%;
+  --y: 50%;
+}
+
+.btn {
+  --tactile-sheen: rgba(237, 210, 154, 0.26);
+}
+
+.btn--wax {
+  --tactile-sheen: rgba(255, 242, 226, 0.34);
+}
+
+.btn--ghost-paper,
+.btn--text-paper,
+.letter__tuck {
+  --tactile-sheen: rgba(183, 140, 76, 0.24);
+}
+
+.memory__open {
+  --tactile-sheen: rgba(255, 246, 226, 0.4);
+  --sheen-radius: 150px;
+}
+
+.voice-card {
+  --tactile-sheen: rgba(237, 210, 154, 0.11);
+  --sheen-radius: 220px;
+}
+
+.envelope-trigger {
+  --tactile-sheen: rgba(237, 210, 154, 0.24);
+  --sheen-radius: 180px;
+}
+
+.btn::after,
+.icon-button::after,
+.preview-toggle::after,
+.audio-toggle::after,
+.menu-trigger::after,
+.player-tool::after,
+.voice-card__toggle::after,
+.lightbox__nav::after,
+.letter__tuck::after,
+.site-footer__top::after,
+.memory__open::after,
+.voice-card::after,
+.envelope-trigger::after,
+.voice-card__play::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    circle var(--sheen-radius, 120px) at var(--x, 50%) var(--y, 50%),
+    var(--tactile-sheen, rgba(237, 210, 154, 0.28)),
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 320ms var(--ease-soft);
+}
+
+.voice-card__play::before {
+  border-radius: 50%;
+}
+
+.btn.is-sheened::after,
+.icon-button.is-sheened::after,
+.preview-toggle.is-sheened::after,
+.audio-toggle.is-sheened::after,
+.menu-trigger.is-sheened::after,
+.player-tool.is-sheened::after,
+.voice-card__toggle.is-sheened::after,
+.lightbox__nav.is-sheened::after,
+.letter__tuck.is-sheened::after,
+.site-footer__top.is-sheened::after,
+.memory__open.is-sheened::after,
+.voice-card.is-sheened::after,
+.envelope-trigger.is-sheened::after,
+.voice-card__play.is-sheened::before {
+  opacity: 1;
+  transition-duration: 110ms;
+}
+
+.letter__tuck:active,
+.site-footer__top:active {
+  transform: scale(0.975);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:active,
+  .icon-button:active,
+  .player-tool:active,
+  .voice-card__toggle:active,
+  .voice-card__play:active,
+  .letter__tuck:active,
+  .site-footer__top:active,
+  .memory__media:active .memory__mat,
+  .lightbox__nav:active {
+    transform: none;
+  }
+
+  .envelope-trigger:active .envelope {
+    transform: rotate(-1.8deg);
+  }
+
+  .btn::after,
+  .icon-button::after,
+  .preview-toggle::after,
+  .audio-toggle::after,
+  .menu-trigger::after,
+  .player-tool::after,
+  .voice-card__toggle::after,
+  .lightbox__nav::after,
+  .letter__tuck::after,
+  .site-footer__top::after,
+  .memory__open::after,
+  .voice-card::after,
+  .envelope-trigger::after,
+  .voice-card__play::before {
+    transition-duration: 1ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) and (min-width: 1024px) {
+  .lightbox__nav:active {
+    transform: translateY(-50%);
+  }
+}

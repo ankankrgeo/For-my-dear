@@ -169,7 +169,8 @@
   transition:
     background-color var(--dur-fast) var(--ease-soft),
     border-color var(--dur-fast) var(--ease-soft),
-    color var(--dur-fast) var(--ease-soft);
+    color var(--dur-fast) var(--ease-soft),
+    transform 190ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .preview-toggle__dot {
@@ -211,7 +212,7 @@
 
 .preview-toggle:active,
 .menu-trigger:active {
-  transform: scale(0.97);
+  transform: scale(0.975);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -254,7 +255,8 @@
   white-space: nowrap;
   transition:
     background-color var(--dur-fast) var(--ease-soft),
-    color var(--dur-fast) var(--ease-soft);
+    color var(--dur-fast) var(--ease-soft),
+    transform 190ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .audio-toggle:first-child {
@@ -309,7 +311,7 @@
 }
 
 .audio-toggle:active {
-  transform: scale(0.97);
+  transform: scale(0.975);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -357,7 +359,8 @@
   line-height: 1;
   transition:
     background-color var(--dur-fast) var(--ease-soft),
-    border-color var(--dur-fast) var(--ease-soft);
+    border-color var(--dur-fast) var(--ease-soft),
+    transform 190ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @media (hover: hover) and (pointer: fine) {

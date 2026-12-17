@@ -90,6 +90,9 @@ export class SoundEngine {
 
   isMuted = (): boolean => this.muted;
 
+  /** True when UI SFX would actually be heard (unmuted and not ducked by a voice note). */
+  isAudible = (): boolean => !this.muted && this.duckSources.size === 0;
+
   getMutedSnapshot = (): boolean => this.muted;
 
   subscribe = (listener: () => void): (() => void) => {
