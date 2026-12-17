@@ -2,18 +2,23 @@ import { content } from '../data/content';
 import { readMusicMuted, writeMusicMuted } from '../lib/storage';
 import { soundEngine } from './soundEngine';
 
-const BGM_LEVEL = 0.74;
+const BGM_LEVEL = 0.86;
 const MIN_GAIN = 0.0001;
+const RELEASE_TAIL = 0.02;
 const BPM = 70;
 const BEAT = 60 / BPM;
 const BAR = BEAT * 4;
-const LOOKAHEAD = 0.85;
-const SCHEDULE_INTERVAL_MS = 150;
+const LOOKAHEAD_SECONDS = 0.1;
+const SCHEDULER_INTERVAL_MS = 25;
 const FORCE_STOP_DELAY_MS = 430;
 const BGM_TONE_HZ = 1360;
-const DELAY_TONE_HZ = 1320;
-const PIANO_PEAK = 0.2;
-const PAD_VOICE_PEAK = 0.044;
+const DELAY_TONE_HZ = 1800;
+const PIANO_VOICE_PEAK = 0.095;
+const PAD_VOICE_PEAK = 0.048;
+const DELAY_SEND_GAIN = 0.26;
+const FEEDBACK_LEFT = 0.32;
+const FEEDBACK_RIGHT = 0.3;
+const DELAY_RETURN_GAIN = 0.5;
 
 type FadeInKind = 'gesture' | 'restore' | 'show' | 'unmute';
 type FadeOutKind = 'duck' | 'mute' | 'hide';
@@ -32,6 +37,10 @@ interface MelodyNote {
   decay: number;
 }
 
+type LoopEvent =
+  | { kind: 'pad'; offset: number; chordIndex: number }
+  | { kind: 'piano'; offset: number; midi: number; velocity: number; decay: number };
+
 const CHORDS: Chord[] = [
   { pad: [53, 57, 60, 64], left: [53, 60] }, // Fmaj7
   { pad: [50, 53, 57, 60, 64], left: [50, 57] }, // Dm9
@@ -42,6 +51,7 @@ const CHORDS: Chord[] = [
 /** Fmaj7 - Dm9 - Bbmaj7 - C6/9, then a second pass with a more open melody. */
 const BAR_CHORDS = [0, 1, 2, 3, 0, 1, 2, 3];
 const BAR_COUNT = BAR_CHORDS.length;
+const LOOP_SECONDS = BAR * BAR_COUNT;
 
 const MELODY: MelodyNote[][] = [
   [
@@ -116,8 +126,10 @@ function supportsPanner(ctx: AudioContext): boolean {
 
 /**
  * Slow, warm midnight score or an optional looping file, synthesized and
- * routed through the shared soft limiter. The audio graph is only built after
- * the first user gesture; all state changes are smooth gain fades.
+ * routed through one shared filter + ambience bus into the shared limiter.
+ * The audio graph is only built after the first user gesture; notes are
+ * dispatched by a 25ms lookahead scheduler with a 100ms horizon so main-thread
+ * UI work never lands on the audio clock.
  */
 export class BgmEngine {
   private ctx: AudioContext | null = null;
@@ -129,6 +141,7 @@ export class BgmEngine {
   private padSum: GainNode | null = null;
   private padLeftBus: GainNode | null = null;
   private padRightBus: GainNode | null = null;
+  private airFilter: BiquadFilterNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
 
   private started = false;
@@ -147,9 +160,10 @@ export class BgmEngine {
 
   private stopTimer = 0;
   private schedulerTimer = 0;
-  private nextBarTime = 0;
-  private barIndex = 0;
-  private activeSources = new Set<AudioScheduledSourceNode>();
+  private loopStartTime = 0;
+  private loopEvents: LoopEvent[] = [];
+  private loopEventIndex = 0;
+  private activeSources = new Map<AudioScheduledSourceNode, () => void>();
 
   constructor(fileUrl = '') {
     this.fileUrl = fileUrl.trim();
@@ -254,6 +268,11 @@ export class BgmEngine {
     }
   }
 
+  /**
+   * Single shared BGM bus:
+   * voices -> bgmBus -> toneFilter -> bgmGain -> shared master/limiter
+   *                     \-> delay send -> filtered ping-pong ambience -> bgmGain
+   */
   private ensureGraph(): boolean {
     const sharedCtx = soundEngine.getContext();
     const destination = soundEngine.getMusicInput();
@@ -268,17 +287,20 @@ export class BgmEngine {
       const bgmGain = ctx.createGain();
       bgmGain.gain.value = 0;
 
-      const musicTone = ctx.createBiquadFilter();
-      musicTone.type = 'lowpass';
-      musicTone.frequency.value = BGM_TONE_HZ;
-      musicTone.Q.value = 0.5;
+      const bgmBus = ctx.createGain();
+      bgmBus.gain.value = 1;
+
+      const toneFilter = ctx.createBiquadFilter();
+      toneFilter.type = 'lowpass';
+      toneFilter.frequency.value = BGM_TONE_HZ;
+      toneFilter.Q.value = 0.5;
 
       const pianoBus = ctx.createGain();
-      pianoBus.gain.value = 0.9;
+      pianoBus.gain.value = 1;
+      pianoBus.connect(bgmBus);
 
       const padSum = ctx.createGain();
-      padSum.gain.value = 0.92;
-
+      padSum.gain.value = 1;
       const padLeftBus = ctx.createGain();
       const padRightBus = ctx.createGain();
       if (supportsPanner(ctx)) {
@@ -294,42 +316,55 @@ export class BgmEngine {
         padLeftBus.connect(padSum);
         padRightBus.connect(padSum);
       }
+      padSum.connect(bgmBus);
 
-      pianoBus.connect(musicTone);
-      padSum.connect(musicTone);
-      musicTone.connect(bgmGain);
+      // Shared band-pass for the quiet air layer, so no filter is built per bar.
+      const airFilter = ctx.createBiquadFilter();
+      airFilter.type = 'bandpass';
+      airFilter.frequency.value = 1050;
+      airFilter.Q.value = 0.45;
+      airFilter.connect(padSum);
 
-      // Soft ping-pong room tail: piano feeds it directly, pad sends a whisper.
+      bgmBus.connect(toneFilter);
+      toneFilter.connect(bgmGain);
+
+      // Shared ping-pong room tail; each feedback leg is low-passed and <= 0.35.
       const delaySend = ctx.createGain();
-      delaySend.gain.value = 0.28;
-      const padDelaySend = ctx.createGain();
-      padDelaySend.gain.value = 0.12;
-      const delayTone = ctx.createBiquadFilter();
-      delayTone.type = 'lowpass';
-      delayTone.frequency.value = DELAY_TONE_HZ;
-      delayTone.Q.value = 0.5;
+      delaySend.gain.value = DELAY_SEND_GAIN;
+      toneFilter.connect(delaySend);
 
       const delayL = ctx.createDelay(1);
       delayL.delayTime.value = 0.31;
       const delayR = ctx.createDelay(1);
       delayR.delayTime.value = 0.43;
-      const feedbackL = ctx.createGain();
-      feedbackL.gain.value = 0.32;
-      const feedbackR = ctx.createGain();
-      feedbackR.gain.value = 0.27;
-      const returnL = ctx.createGain();
-      returnL.gain.value = 0.5;
-      const returnR = ctx.createGain();
-      returnR.gain.value = 0.5;
 
-      pianoBus.connect(delaySend);
-      padSum.connect(padDelaySend);
-      padDelaySend.connect(delaySend);
-      delaySend.connect(delayTone);
-      delayTone.connect(delayL);
-      delayL.connect(feedbackL);
+      const feedbackFilterL = ctx.createBiquadFilter();
+      feedbackFilterL.type = 'lowpass';
+      feedbackFilterL.frequency.value = DELAY_TONE_HZ;
+      feedbackFilterL.Q.value = 0.4;
+      const feedbackFilterR = ctx.createBiquadFilter();
+      feedbackFilterR.type = 'lowpass';
+      feedbackFilterR.frequency.value = DELAY_TONE_HZ;
+      feedbackFilterR.Q.value = 0.4;
+
+      const feedbackL = ctx.createGain();
+      feedbackL.gain.value = FEEDBACK_LEFT;
+      const feedbackR = ctx.createGain();
+      feedbackR.gain.value = FEEDBACK_RIGHT;
+
+      const returnL = ctx.createGain();
+      returnL.gain.value = DELAY_RETURN_GAIN;
+      const returnR = ctx.createGain();
+      returnR.gain.value = DELAY_RETURN_GAIN;
+
+      delaySend.connect(delayL);
+      delayL.connect(returnL);
+      delayL.connect(feedbackFilterL);
+      feedbackFilterL.connect(feedbackL);
       feedbackL.connect(delayR);
-      delayR.connect(feedbackR);
+      delayR.connect(returnR);
+      delayR.connect(feedbackFilterR);
+      feedbackFilterR.connect(feedbackR);
       feedbackR.connect(delayL);
 
       const connectReturn = (node: AudioNode, pan: number) => {
@@ -342,9 +377,7 @@ export class BgmEngine {
         node.connect(panner);
         panner.connect(bgmGain);
       };
-      delayL.connect(returnL);
       connectReturn(returnL, -0.55);
-      delayR.connect(returnR);
       connectReturn(returnR, 0.55);
 
       const fileGain = ctx.createGain();
@@ -359,12 +392,14 @@ export class BgmEngine {
       this.padSum = padSum;
       this.padLeftBus = padLeftBus;
       this.padRightBus = padRightBus;
+      this.airFilter = airFilter;
       this.noiseBuffer = this.createNoiseBuffer(ctx);
       this.graphReady = true;
       return true;
     } catch {
       this.ctx = null;
       this.bgmGain = null;
+      this.airFilter = null;
       this.graphReady = false;
       return false;
     }
@@ -382,17 +417,20 @@ export class BgmEngine {
 
   /* ------------------------------- fades --------------------------------- */
 
+  /** Holds the current computed value, then schedules a safe ramp (or setTarget). */
   private cancelAndHold(param: AudioParam, now: number): void {
+    const anchor = param.value;
     try {
       if (typeof param.cancelAndHoldAtTime === 'function') {
         param.cancelAndHoldAtTime(now);
       } else {
         param.cancelScheduledValues(now);
-        param.setValueAtTime(param.value, now);
+        param.setValueAtTime(anchor, now);
       }
     } catch {
       try {
         param.cancelScheduledValues(now);
+        param.setValueAtTime(anchor, now);
       } catch {
         // The context was closed.
       }
@@ -481,10 +519,11 @@ export class BgmEngine {
     if (!ctx || !this.pianoBus || !this.padLeftBus) return;
     this.stopScheduler();
     this.playing = true;
-    this.barIndex = 0;
-    this.nextBarTime = ctx.currentTime + 0.12;
+    this.loopStartTime = ctx.currentTime + 0.14;
+    this.loopEvents = this.buildLoopEvents();
+    this.loopEventIndex = 0;
     this.scheduleLoop();
-    this.schedulerTimer = window.setInterval(this.scheduleLoop, SCHEDULE_INTERVAL_MS);
+    this.schedulerTimer = window.setInterval(this.scheduleLoop, SCHEDULER_INTERVAL_MS);
   }
 
   private stopScheduler(): void {
@@ -492,15 +531,18 @@ export class BgmEngine {
       window.clearInterval(this.schedulerTimer);
       this.schedulerTimer = 0;
     }
-    const sources = Array.from(this.activeSources);
+    const sources = Array.from(this.activeSources.entries());
     this.activeSources.clear();
-    sources.forEach((source) => {
+    sources.forEach(([source, cleanup]) => {
       try {
         source.stop();
       } catch {
         // Already stopped or never started.
       }
+      cleanup();
     });
+    this.loopEvents = [];
+    this.loopEventIndex = 0;
   }
 
   /* ----------------------------- file override ---------------------------- */
@@ -600,65 +642,93 @@ export class BgmEngine {
 
   /* ------------------------------ scheduler ------------------------------- */
 
+  /** Precompute one humanized 8-bar loop as an ordered list of note events. */
+  private buildLoopEvents(): LoopEvent[] {
+    const events: LoopEvent[] = [];
+    BAR_CHORDS.forEach((chordIndex, barIdx) => {
+      const barStart = barIdx * BAR;
+      events.push({ kind: 'pad', offset: barStart, chordIndex });
+      const chord = CHORDS[chordIndex];
+      if (!chord) return;
+
+      chord.left.forEach((midi, index) => {
+        const beat = index === 0 ? 0 : 2;
+        events.push({
+          kind: 'piano',
+          offset: barStart + beat * BEAT + humanize(0.018),
+          midi,
+          velocity: varyVelocity(index === 0 ? 0.52 : 0.44),
+          decay: 2.9 + humanize(0.15),
+        });
+      });
+
+      const melody = MELODY[barIdx] ?? [];
+      melody.forEach((note) => {
+        events.push({
+          kind: 'piano',
+          offset: barStart + note.beat * BEAT + humanize(0.016),
+          midi: note.midi,
+          velocity: varyVelocity(note.velocity),
+          decay: note.decay + humanize(0.18),
+        });
+      });
+    });
+    return events.sort((a, b) => a.offset - b.offset);
+  }
+
+  /**
+   * Classic Web Audio lookahead: runs every 25ms, only dispatches events that
+   * start inside the next 100ms of audioCtx.currentTime. The interval tick
+   * itself never plays a note directly.
+   */
   private scheduleLoop = (): void => {
     const ctx = this.ctx;
     if (!ctx || !this.playing || !this.shouldPlay()) return;
-    const now = ctx.currentTime;
-    if (this.nextBarTime < now - 0.25) this.nextBarTime = now + 0.12;
 
+    const now = ctx.currentTime;
+    if (this.loopStartTime + LOOP_SECONDS < now - 0.25) {
+      // Recover from an unusually long gap without dumping a burst of past notes.
+      this.loopStartTime = now + 0.14;
+      this.loopEvents = this.buildLoopEvents();
+      this.loopEventIndex = 0;
+    }
+
+    const horizon = now + LOOKAHEAD_SECONDS;
     let guard = 0;
-    while (this.nextBarTime < now + LOOKAHEAD && guard < 4) {
-      this.scheduleBar(this.barIndex, this.nextBarTime);
-      this.nextBarTime += BAR;
-      this.barIndex = (this.barIndex + 1) % BAR_COUNT;
+    while (guard < 96) {
+      if (this.loopEventIndex >= this.loopEvents.length) {
+        const nextStart = this.loopStartTime + LOOP_SECONDS;
+        if (nextStart - 0.02 > horizon) break;
+        this.loopStartTime = nextStart;
+        this.loopEvents = this.buildLoopEvents();
+        this.loopEventIndex = 0;
+      }
+
+      const event = this.loopEvents[this.loopEventIndex];
+      if (!event) break;
+      const when = this.loopStartTime + event.offset;
+      if (when > horizon) break;
+
+      const startAt = Math.max(when, now + 0.005);
+      if (event.kind === 'pad') {
+        const chord = CHORDS[event.chordIndex];
+        if (chord) this.schedulePadChord(startAt, chord);
+      } else {
+        this.schedulePianoNote(startAt, event.midi, event.velocity, event.decay);
+      }
+      this.loopEventIndex += 1;
       guard += 1;
     }
   };
 
-  private scheduleBar(barIdx: number, barStart: number): void {
-    const ctx = this.ctx;
-    if (!ctx || !this.pianoBus || !this.padLeftBus || !this.padRightBus) return;
-    const chordIndex = BAR_CHORDS[barIdx] ?? 0;
-    const chord = CHORDS[chordIndex];
-    if (!chord) return;
-
-    const minStart = ctx.currentTime + 0.01;
-
-    // Breathing pad chord: staggered voices, long attack and release.
-    chord.pad.forEach((midi, index) => {
-      const start = Math.max(minStart, barStart + index * 0.075 + humanize(0.012));
-      const attack = 1.15 + humanize(0.12);
-      const hold = Math.max(0.6, BAR - 0.15 - attack);
-      const release = 2.5 + humanize(0.25);
-      const peak = PAD_VOICE_PEAK * (0.9 + Math.random() * 0.2) * (index === 0 ? 1.1 : 1);
-      this.schedulePadVoice(start, midiToHz(midi), peak, attack, hold, release, index % 2 === 0);
-    });
-
-    // A quiet band of air under each chord.
-    this.scheduleAir(barStart + 0.05, BAR + 1.4, 0.014 + Math.random() * 0.004);
-
-    // Left-hand felt piano: root, then fifth.
-    chord.left.forEach((midi, index) => {
-      const beat = index === 0 ? 0 : 2;
-      const start = Math.max(minStart, barStart + beat * BEAT + humanize(0.018));
-      const velocity = varyVelocity(index === 0 ? 0.44 : 0.38);
-      this.schedulePianoNote(start, midi, velocity, 2.9 + humanize(0.15));
-    });
-
-    // Sparse upper melody with human timing and touch.
-    const melody = MELODY[barIdx] ?? [];
-    melody.forEach((note) => {
-      const start = Math.max(minStart, barStart + note.beat * BEAT + humanize(0.016));
-      const velocity = varyVelocity(note.velocity);
-      this.schedulePianoNote(start, note.midi, velocity, note.decay + humanize(0.18));
-    });
-  }
+  /* ------------------------------ voices ---------------------------------- */
 
   private trackSource(source: AudioScheduledSourceNode, cleanup: () => void): void {
-    this.activeSources.add(source);
+    this.activeSources.set(source, cleanup);
     source.addEventListener(
       'ended',
       () => {
+        if (!this.activeSources.has(source)) return;
         this.activeSources.delete(source);
         cleanup();
       },
@@ -676,6 +746,27 @@ export class BgmEngine {
     });
   }
 
+  private schedulePadChord(barStart: number, chord: Chord): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.padLeftBus || !this.padRightBus || !this.padSum) return;
+
+    const minStart = ctx.currentTime + 0.005;
+    // Keep the chord sum consistent as pad polyphony varies between 4 and 5 notes.
+    const basePeak = chord.pad.length >= 5 ? PAD_VOICE_PEAK : PAD_VOICE_PEAK * 1.14;
+
+    chord.pad.forEach((midi, index) => {
+      const start = Math.max(minStart, barStart + index * 0.075 + humanize(0.012));
+      const attack = 1.15 + humanize(0.12);
+      const hold = Math.max(0.6, BAR - 0.15 - attack);
+      const release = 2.5 + humanize(0.25);
+      const peak = basePeak * (0.9 + Math.random() * 0.2) * (index === 0 ? 1.05 : 1);
+      this.schedulePadVoice(start, midiToHz(midi), peak, attack, hold, release, index % 2 === 0);
+    });
+
+    // A quiet band of air under each chord.
+    this.scheduleAir(barStart + 0.05, BAR + 1.4, 0.012 + Math.random() * 0.003);
+  }
+
   private schedulePadVoice(
     start: number,
     frequency: number,
@@ -689,52 +780,59 @@ export class BgmEngine {
     const bus = left ? this.padLeftBus : this.padRightBus;
     if (!ctx || !bus) return;
 
-    const gain = ctx.createGain();
-    gain.gain.value = 0;
+    const voiceGain = ctx.createGain();
+    voiceGain.gain.value = 0;
     const attackEnd = start + attack;
     const releaseStart = attackEnd + hold;
     const end = releaseStart + release;
-    gain.gain.setValueAtTime(MIN_GAIN, start);
-    gain.gain.exponentialRampToValueAtTime(Math.max(MIN_GAIN, peak), attackEnd);
-    gain.gain.setValueAtTime(Math.max(MIN_GAIN, peak), releaseStart);
-    gain.gain.exponentialRampToValueAtTime(MIN_GAIN, end);
-    gain.gain.setValueAtTime(0, end + 0.01);
-    gain.connect(bus);
+    const tailStart = end - RELEASE_TAIL;
+    const safePeak = Math.max(MIN_GAIN, peak);
 
-    const stopAt = end + 0.05;
-    const cleanup = () => this.disconnectAll([oscA, oscB, gain]);
+    voiceGain.gain.cancelScheduledValues(start);
+    voiceGain.gain.setValueAtTime(MIN_GAIN, start);
+    voiceGain.gain.exponentialRampToValueAtTime(safePeak, attackEnd);
+    voiceGain.gain.setValueAtTime(safePeak, releaseStart);
+    voiceGain.gain.exponentialRampToValueAtTime(MIN_GAIN, tailStart);
+    voiceGain.gain.linearRampToValueAtTime(0, end);
+    voiceGain.connect(bus);
+
+    const triangleLayer = ctx.createGain();
+    triangleLayer.gain.value = 0.55;
+    triangleLayer.connect(voiceGain);
+    const sineLayer = ctx.createGain();
+    sineLayer.gain.value = 0.45;
+    sineLayer.connect(voiceGain);
 
     const oscA = ctx.createOscillator();
     oscA.type = 'triangle';
     oscA.frequency.setValueAtTime(frequency, start);
     oscA.detune.setValueAtTime(randomDetune() * 0.8 - 0.5, start);
-    oscA.connect(gain);
+    oscA.connect(triangleLayer);
 
     const oscB = ctx.createOscillator();
     oscB.type = 'sine';
     oscB.frequency.setValueAtTime(frequency, start);
     oscB.detune.setValueAtTime(randomDetune() * 0.8 + 0.5, start);
-    oscB.connect(gain);
+    oscB.connect(sineLayer);
 
+    const stopAt = end + 0.03;
     oscA.start(start);
     oscB.start(start);
     oscA.stop(stopAt);
     oscB.stop(stopAt);
+
+    const cleanup = () => this.disconnectAll([oscA, oscB, triangleLayer, sineLayer, voiceGain]);
     this.trackSource(oscA, cleanup);
     this.trackSource(oscB, cleanup);
   }
 
   private scheduleAir(start: number, duration: number, peak: number): void {
     const ctx = this.ctx;
-    const bus = this.padSum;
-    if (!ctx || !bus || !this.noiseBuffer) return;
+    const airFilter = this.airFilter;
+    if (!ctx || !airFilter || !this.noiseBuffer) return;
 
     const source = ctx.createBufferSource();
     source.buffer = this.noiseBuffer;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = 1050;
-    filter.Q.value = 0.45;
     const gain = ctx.createGain();
     gain.gain.value = 0;
 
@@ -742,44 +840,45 @@ export class BgmEngine {
     const hold = Math.max(0.3, duration - attack - 1.5);
     const release = 1.5;
     const end = start + attack + hold + release;
-    gain.gain.setValueAtTime(MIN_GAIN, start);
-    gain.gain.exponentialRampToValueAtTime(Math.max(MIN_GAIN, peak), start + attack);
-    gain.gain.setValueAtTime(Math.max(MIN_GAIN, peak), start + attack + hold);
-    gain.gain.exponentialRampToValueAtTime(MIN_GAIN, end);
-    gain.gain.setValueAtTime(0, end + 0.01);
+    const tailStart = end - RELEASE_TAIL;
+    const safePeak = Math.max(MIN_GAIN, peak);
 
-    source.connect(filter);
-    filter.connect(gain);
-    gain.connect(bus);
+    gain.gain.cancelScheduledValues(start);
+    gain.gain.setValueAtTime(MIN_GAIN, start);
+    gain.gain.exponentialRampToValueAtTime(safePeak, start + attack);
+    gain.gain.setValueAtTime(safePeak, start + attack + hold);
+    gain.gain.exponentialRampToValueAtTime(MIN_GAIN, tailStart);
+    gain.gain.linearRampToValueAtTime(0, end);
+
+    source.connect(gain);
+    gain.connect(airFilter);
     source.start(start);
-    source.stop(end + 0.05);
-    this.trackSource(source, () => this.disconnectAll([source, filter, gain]));
+    source.stop(end + 0.03);
+    this.trackSource(source, () => this.disconnectAll([source, gain]));
   }
 
-  /** Felt electric-piano voice: triangle + sine detuned, warm filter, natural decay. */
+  /** Felt electric-piano voice: triangle + sine detuned, shared filter, natural decay. */
   private schedulePianoNote(start: number, midi: number, velocity: number, decaySeconds: number): void {
     const ctx = this.ctx;
     const bus = this.pianoBus;
     if (!ctx || !bus) return;
 
     const frequency = midiToHz(midi);
-    const peak = Math.max(0.0005, velocity * PIANO_PEAK);
-    const attack = 0.036 + Math.random() * 0.02;
+    const peak = Math.max(MIN_GAIN, velocity * PIANO_VOICE_PEAK);
+    // >= 45ms attack keeps zero-crossing starts clean while retaining a felt attack.
+    const attack = 0.05 + Math.random() * 0.012;
     const end = start + Math.max(1.0, decaySeconds);
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = clamp(1100 + (midi - 55) * 22, 1100, 1480);
-    filter.Q.value = 0.55;
+    const tailStart = end - RELEASE_TAIL;
+    const midDecay = start + attack + 0.4;
 
     const noteGain = ctx.createGain();
     noteGain.gain.value = 0;
+    noteGain.gain.cancelScheduledValues(start);
     noteGain.gain.setValueAtTime(MIN_GAIN, start);
     noteGain.gain.exponentialRampToValueAtTime(peak, start + attack);
-    noteGain.gain.exponentialRampToValueAtTime(Math.max(MIN_GAIN, peak * 0.28), start + attack + 0.4);
-    noteGain.gain.exponentialRampToValueAtTime(MIN_GAIN, end);
-    noteGain.gain.setValueAtTime(0, end + 0.02);
-    filter.connect(noteGain);
+    noteGain.gain.exponentialRampToValueAtTime(Math.max(MIN_GAIN, peak * 0.28), midDecay);
+    noteGain.gain.exponentialRampToValueAtTime(MIN_GAIN, tailStart);
+    noteGain.gain.linearRampToValueAtTime(0, end);
     noteGain.connect(bus);
 
     const triangle = ctx.createOscillator();
@@ -789,7 +888,7 @@ export class BgmEngine {
     const triangleGain = ctx.createGain();
     triangleGain.gain.value = 0.55;
     triangle.connect(triangleGain);
-    triangleGain.connect(filter);
+    triangleGain.connect(noteGain);
 
     const sine = ctx.createOscillator();
     sine.type = 'sine';
@@ -798,7 +897,7 @@ export class BgmEngine {
     const sineGain = ctx.createGain();
     sineGain.gain.value = 0.45;
     sine.connect(sineGain);
-    sineGain.connect(filter);
+    sineGain.connect(noteGain);
 
     // A short, quiet octave sparkle for that soft electric-piano tine.
     const tine = ctx.createOscillator();
@@ -806,25 +905,28 @@ export class BgmEngine {
     tine.frequency.setValueAtTime(frequency * 2, start);
     const tineGain = ctx.createGain();
     tineGain.gain.value = 0;
-    const tinePeak = Math.max(MIN_GAIN, peak * 0.11);
+    const tinePeak = Math.max(MIN_GAIN, peak * 0.14);
     const tineEnd = start + attack + 0.8;
+    const tineTail = tineEnd - RELEASE_TAIL;
+    tineGain.gain.cancelScheduledValues(start);
     tineGain.gain.setValueAtTime(MIN_GAIN, start);
     tineGain.gain.exponentialRampToValueAtTime(tinePeak, start + attack);
-    tineGain.gain.exponentialRampToValueAtTime(MIN_GAIN, tineEnd);
-    tineGain.gain.setValueAtTime(0, tineEnd + 0.02);
+    tineGain.gain.exponentialRampToValueAtTime(MIN_GAIN, tineTail);
+    tineGain.gain.linearRampToValueAtTime(0, tineEnd);
     tine.connect(tineGain);
-    tineGain.connect(filter);
+    tineGain.connect(bus);
 
-    const stopAt = end + 0.06;
+    const stopAt = end + 0.03;
+    const tineStopAt = tineEnd + 0.03;
     triangle.start(start);
     sine.start(start);
     tine.start(start);
     triangle.stop(stopAt);
     sine.stop(stopAt);
-    tine.stop(tineEnd + 0.08);
+    tine.stop(tineStopAt);
 
     const cleanup = () =>
-      this.disconnectAll([triangle, sine, tine, triangleGain, sineGain, tineGain, filter, noteGain]);
+      this.disconnectAll([triangle, sine, tine, triangleGain, sineGain, tineGain, noteGain]);
     this.trackSource(triangle, cleanup);
     this.trackSource(sine, cleanup);
     this.trackSource(tine, cleanup);

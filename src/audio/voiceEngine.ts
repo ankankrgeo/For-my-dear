@@ -431,7 +431,13 @@ export class VoiceEngine {
       return null;
     }
     try {
-      this.ctx = new Ctor();
+      let ctx: AudioContext;
+      try {
+        ctx = new Ctor({ latencyHint: 'balanced' });
+      } catch {
+        ctx = new Ctor();
+      }
+      this.ctx = ctx;
       if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
       return this.ctx;
     } catch {

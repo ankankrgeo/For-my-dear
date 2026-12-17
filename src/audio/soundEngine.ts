@@ -17,11 +17,29 @@ export interface PlaySoundOptions {
   pointerType?: SoundPointerType;
 }
 
-const MASTER_LEVEL = 0.72;
+const SFX_LEVEL = 0.78;
+const MASTER_LEVEL = 0.82;
 const MIN_GAIN = 0.0001;
+const RELEASE_TAIL = 0.018;
 const PITCH_VARIATION = 0.04;
 const HOVER_THROTTLE_MS = 140;
+const MAX_CONCURRENT_SFX = 6;
+const TAP_TOUCH_GAP_MS = 40;
+const SCROLL_DETENT_GAP_MS = 45;
+const GENERAL_GAP_MS = 30;
 const AMBIENT_SOUNDS: ReadonlySet<SoundName> = new Set(['hover', 'sectionEnter', 'scrollDetent']);
+
+/** Conservative upper bounds for each patch, used to release a concurrency slot. */
+const PATCH_DURATIONS: Record<SoundName, number> = {
+  tap: 0.3,
+  touch: 0.36,
+  hover: 0.22,
+  open: 1.35,
+  close: 0.8,
+  sectionEnter: 2.2,
+  scrollDetent: 0.32,
+  celebrate: 3.3,
+};
 
 function getAudioContextCtor(): typeof AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -76,7 +94,7 @@ interface NoiseSpec {
  */
 export class SoundEngine {
   private ctx: AudioContext | null = null;
-  private master: GainNode | null = null;
+  private sfxLevel: GainNode | null = null;
   private duckGain: GainNode | null = null;
   private sfxBus: GainNode | null = null;
   private musicInput: GainNode | null = null;
@@ -87,6 +105,8 @@ export class SoundEngine {
   private duckSources = new Set<string>();
   private listeners = new Set<() => void>();
   private lastHoverAt = Number.NEGATIVE_INFINITY;
+  private lastPlayedAt = new Map<SoundName, number>();
+  private activePatches = 0;
 
   isMuted = (): boolean => this.muted;
 
@@ -144,18 +164,35 @@ export class SoundEngine {
     if (this.muted || this.duckSources.size > 0) return;
 
     const pointerType = options.pointerType ?? 'unknown';
-    if (name === 'hover') {
-      if (pointerType !== 'mouse') return;
-      const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      if (nowMs - this.lastHoverAt < HOVER_THROTTLE_MS) return;
-      this.lastHoverAt = nowMs;
-    }
+    if (name === 'hover' && pointerType !== 'mouse') return;
 
     if (AMBIENT_SOUNDS.has(name) && prefersReducedMotion()) return;
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (name === 'hover') {
+      if (nowMs - this.lastHoverAt < HOVER_THROTTLE_MS) return;
+    }
+    const minGap =
+      name === 'hover'
+        ? HOVER_THROTTLE_MS
+        : name === 'tap' || name === 'touch'
+          ? TAP_TOUCH_GAP_MS
+          : name === 'scrollDetent'
+            ? SCROLL_DETENT_GAP_MS
+            : GENERAL_GAP_MS;
+    if (nowMs - (this.lastPlayedAt.get(name) ?? Number.NEGATIVE_INFINITY) < minGap) return;
+    if (this.activePatches >= MAX_CONCURRENT_SFX) return;
 
     const ctx = this.ctx;
     const bus = this.sfxBus;
     if (!ctx || !bus || ctx.state === 'closed') return;
+
+    this.lastPlayedAt.set(name, nowMs);
+    if (name === 'hover') this.lastHoverAt = nowMs;
+    this.activePatches += 1;
+    window.setTimeout(() => {
+      this.activePatches = Math.max(0, this.activePatches - 1);
+    }, PATCH_DURATIONS[name] * 1000);
 
     if (ctx.state !== 'running') {
       try {
@@ -165,7 +202,7 @@ export class SoundEngine {
       }
     }
 
-    const start = ctx.currentTime + 0.006;
+    const start = ctx.currentTime + 0.008;
     try {
       switch (name) {
         case 'tap':
@@ -211,35 +248,49 @@ export class SoundEngine {
     }
 
     try {
-      const ctx = new Ctor();
-      const master = ctx.createGain();
-      master.gain.value = this.muted ? 0 : MASTER_LEVEL;
-
-      // Shared gentle safety ceiling so louder SFX and overlapping BGM never clip.
-      const limiter = ctx.createDynamicsCompressor();
-      limiter.threshold.value = -8;
-      limiter.knee.value = 20;
-      limiter.ratio.value = 8;
-      limiter.attack.value = 0.003;
-      limiter.release.value = 0.25;
-
-      const duckGain = ctx.createGain();
-      duckGain.gain.value = this.duckSources.size > 0 ? 0 : 1;
+      let ctx: AudioContext;
+      try {
+        ctx = new Ctor({ latencyHint: 'balanced' });
+      } catch {
+        ctx = new Ctor();
+      }
 
       const sfxBus = ctx.createGain();
       sfxBus.gain.value = 1;
 
+      const sfxLevel = ctx.createGain();
+      sfxLevel.gain.value = this.muted ? 0 : SFX_LEVEL;
+
+      const duckGain = ctx.createGain();
+      duckGain.gain.value = this.duckSources.size > 0 ? 0 : 1;
+
+      const mixBus = ctx.createGain();
+      mixBus.gain.value = 1;
+
+      const masterGain = ctx.createGain();
+      masterGain.gain.value = MASTER_LEVEL;
+
+      // Transparent safety limiter shared by SFX and BGM.
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -8;
+      limiter.knee.value = 12;
+      limiter.ratio.value = 4;
+      limiter.attack.value = 0.005;
+      limiter.release.value = 0.15;
+
       const musicInput = ctx.createGain();
       musicInput.gain.value = 1;
 
-      sfxBus.connect(master);
-      master.connect(duckGain);
-      duckGain.connect(limiter);
-      musicInput.connect(limiter);
+      sfxBus.connect(sfxLevel);
+      sfxLevel.connect(duckGain);
+      duckGain.connect(mixBus);
+      musicInput.connect(mixBus);
+      mixBus.connect(masterGain);
+      masterGain.connect(limiter);
       limiter.connect(ctx.destination);
 
       this.ctx = ctx;
-      this.master = master;
+      this.sfxLevel = sfxLevel;
       this.duckGain = duckGain;
       this.sfxBus = sfxBus;
       this.musicInput = musicInput;
@@ -248,7 +299,7 @@ export class SoundEngine {
     } catch {
       this.unavailable = true;
       this.ctx = null;
-      this.master = null;
+      this.sfxLevel = null;
       this.duckGain = null;
       this.sfxBus = null;
       this.musicInput = null;
@@ -270,7 +321,7 @@ export class SoundEngine {
   private applyMixLevels(): void {
     const ctx = this.ctx;
     if (!ctx || ctx.state === 'closed') return;
-    if (this.master) this.rampParam(this.master.gain, this.muted ? 0 : MASTER_LEVEL, this.muted ? 0.04 : 0.014);
+    if (this.sfxLevel) this.rampParam(this.sfxLevel.gain, this.muted ? 0 : SFX_LEVEL, this.muted ? 0.04 : 0.014);
     if (this.duckGain) {
       const target = this.duckSources.size > 0 ? 0 : 1;
       this.rampParam(this.duckGain.gain, target, target === 0 ? 0.035 : 0.14);
@@ -281,19 +332,30 @@ export class SoundEngine {
     const ctx = this.ctx;
     if (!ctx) return;
     const now = ctx.currentTime;
-    try {
+    const anchor = param.value;
+    const schedule = () => {
       if (typeof param.cancelAndHoldAtTime === 'function') {
         param.cancelAndHoldAtTime(now);
       } else {
         param.cancelScheduledValues(now);
-        param.setValueAtTime(param.value, now);
+        param.setValueAtTime(anchor, now);
       }
       param.linearRampToValueAtTime(target, now + seconds);
+    };
+    try {
+      schedule();
     } catch {
       try {
-        param.value = target;
+        const current = param.value;
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(current, now);
+        param.linearRampToValueAtTime(target, now + seconds);
       } catch {
-        // The context was closed between scheduling and assignment.
+        try {
+          param.value = target;
+        } catch {
+          // The context was closed between scheduling and assignment.
+        }
       }
     }
   }
@@ -304,7 +366,10 @@ export class SoundEngine {
     return frequency * (1 + (Math.random() * 2 - 1) * PITCH_VARIATION);
   }
 
-  /** Exponential attack/release with a hard-zero landing so nothing clicks or pops. */
+  /**
+   * Click-free envelope: anchor at -80 dB, >=10ms smooth attack, expressive
+   * decay, then a linear landing to exact zero. Sources stop 30ms later.
+   */
   private applyEnvelope(
     param: AudioParam,
     start: number,
@@ -314,19 +379,21 @@ export class SoundEngine {
     peak: number,
   ): number {
     const safePeak = Math.max(MIN_GAIN, peak);
-    const attackTime = Math.max(0.002, attack);
+    const attackTime = Math.max(0.01, attack);
     const holdTime = Math.max(0, hold);
-    const releaseTime = Math.max(0.015, release);
+    const releaseTime = Math.max(0.03, release);
     const attackEnd = start + attackTime;
     const releaseStart = attackEnd + holdTime;
     const end = releaseStart + releaseTime;
+    const tailStart = end - RELEASE_TAIL;
 
+    param.cancelScheduledValues(start);
     param.setValueAtTime(MIN_GAIN, start);
     param.exponentialRampToValueAtTime(safePeak, attackEnd);
     if (holdTime > 0) param.setValueAtTime(safePeak, releaseStart);
-    param.exponentialRampToValueAtTime(MIN_GAIN, end);
-    param.setValueAtTime(0, end + 0.005);
-    return end + 0.035;
+    param.exponentialRampToValueAtTime(MIN_GAIN, tailStart);
+    param.linearRampToValueAtTime(0, end);
+    return end + 0.03;
   }
 
   private tone(ctx: AudioContext, bus: AudioNode, start: number, spec: ToneSpec): void {
@@ -339,7 +406,7 @@ export class SoundEngine {
     osc.frequency.setValueAtTime(frequency, start);
     if (spec.endFrequency) {
       const end = Math.max(20, this.vary(spec.endFrequency));
-      const glideEnd = start + Math.max(0.03, spec.attack + (spec.hold ?? 0) + spec.release);
+      const glideEnd = start + Math.max(0.03, Math.max(0.01, spec.attack) + (spec.hold ?? 0) + Math.max(0.03, spec.release));
       osc.frequency.exponentialRampToValueAtTime(end, glideEnd);
     }
 
@@ -372,7 +439,7 @@ export class SoundEngine {
       const end = Math.max(40, spec.endFrequency);
       filter.frequency.exponentialRampToValueAtTime(
         end,
-        start + Math.max(0.03, spec.attack + (spec.hold ?? 0) + spec.release),
+        start + Math.max(0.03, Math.max(0.01, spec.attack) + (spec.hold ?? 0) + Math.max(0.03, spec.release)),
       );
     }
 
