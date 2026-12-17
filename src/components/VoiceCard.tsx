@@ -3,7 +3,7 @@ import {
   PEAK_COUNT,
   createFallbackPeaks,
   voiceEngine,
-  type TrackRuntime,
+  type VoiceEngineMode,
   type VoiceEngineStatus,
 } from '../audio/voiceEngine';
 import { content, type VoiceNote } from '../data/content';
@@ -14,24 +14,36 @@ import { WaveformScrubber } from './WaveformScrubber';
 interface VoiceCardProps {
   note: VoiceNote;
   index: number;
-  runtime: TrackRuntime | undefined;
+  position: number;
+  duration: number;
+  peaks: number[] | undefined;
+  mode: VoiceEngineMode;
   isActive: boolean;
   status: VoiceEngineStatus;
   rate: number;
 }
 
 /**
- * Memoised so only the active card re-renders on playback ticks; inactive
- * cards keep stable runtime references and skip the 30 fps position updates.
+ * Memoised on primitive playback values, so only the active card re-renders on
+ * the 30 fps position ticks; inactive cards keep identical props and skip them.
  */
-export const VoiceCard = memo(function VoiceCard({ note, index, runtime, isActive, status, rate }: VoiceCardProps) {
+export const VoiceCard = memo(function VoiceCard({
+  note,
+  index,
+  position: rawPosition,
+  duration: rawDuration,
+  peaks: rawPeaks,
+  mode,
+  isActive,
+  status,
+  rate,
+}: VoiceCardProps) {
   const [noteOpen, setNoteOpen] = useState(false);
   const isPlaying = isActive && status === 'playing';
   const isLoading = isActive && status === 'loading';
-  const position = clamp(runtime?.position ?? 0, 0, runtime?.duration ?? note.duration);
-  const duration = runtime?.duration ?? note.duration;
-  const peaks = runtime?.peaks ?? createFallbackPeaks(note.demoSeed, PEAK_COUNT);
-  const mode = runtime?.mode ?? 'unknown';
+  const duration = rawDuration;
+  const position = clamp(rawPosition, 0, duration);
+  const peaks = rawPeaks ?? createFallbackPeaks(note.demoSeed, PEAK_COUNT);
   const showSample = isActive && mode === 'demo';
   const panelId = `voice-note-${note.id}`;
 

@@ -78,6 +78,13 @@ button {
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+a,
+button {
+  touch-action: manipulation;
 }
 
 button:disabled {
@@ -157,7 +164,8 @@ main:focus {
   width: 100%;
   max-width: var(--container);
   margin-inline: auto;
-  padding-inline: var(--gutter);
+  padding-left: max(var(--gutter), env(safe-area-inset-left));
+  padding-right: max(var(--gutter), env(safe-area-inset-right));
 }
 
 .container--wide {
@@ -184,8 +192,26 @@ main:focus {
 }
 
 .section-title em {
+  display: inline-block;
   font-style: italic;
   font-weight: 500;
+}
+
+/* Choreographed reveal: when a revealed section title lands, its emphasized
+   word settles a beat after the roman line. Runs once; none above the fold. */
+[data-reveal].is-revealed .section-title em {
+  animation: accent-settle 760ms var(--ease-out) 110ms both;
+}
+
+@keyframes accent-settle {
+  from {
+    opacity: 0;
+    transform: translateY(0.1em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .mono,
@@ -205,6 +231,15 @@ main:focus {
 
 .measure {
   max-width: 65ch;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+blockquote {
+  overflow-wrap: break-word;
 }
 
 p {
@@ -400,6 +435,10 @@ p {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  [data-reveal].is-revealed .section-title em {
+    animation: none;
   }
 
   [data-reveal].is-pending {

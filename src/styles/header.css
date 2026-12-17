@@ -39,7 +39,8 @@
   width: 100%;
   max-width: var(--container-wide);
   margin-inline: auto;
-  padding-inline: var(--gutter);
+  padding-left: max(var(--gutter), env(safe-area-inset-left));
+  padding-right: max(var(--gutter), env(safe-area-inset-right));
 }
 
 /* --- Monogram wordmark --------------------------------------------------- */
@@ -208,6 +209,11 @@
   text-transform: none;
 }
 
+.preview-toggle:active,
+.menu-trigger:active {
+  transform: scale(0.97);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .preview-toggle:hover {
     border-color: var(--gold-500);
@@ -307,7 +313,10 @@
   max-width: 35rem;
   min-height: 100svh;
   margin-inline: auto;
-  padding: calc(env(safe-area-inset-top) + 0.9rem) var(--gutter) calc(env(safe-area-inset-bottom) + 2rem);
+  padding-top: calc(env(safe-area-inset-top) + 0.9rem);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 2rem);
+  padding-left: max(var(--gutter), env(safe-area-inset-left));
+  padding-right: max(var(--gutter), env(safe-area-inset-right));
 }
 
 .contents-sheet__top {
@@ -474,6 +483,11 @@
   .site-nav__link::after,
   .contents-sheet__nav svg {
     transition-duration: 1ms;
+  }
+
+  .preview-toggle:active,
+  .menu-trigger:active {
+    transform: none;
   }
 }
 

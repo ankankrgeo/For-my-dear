@@ -84,6 +84,31 @@
   color: var(--gold-500);
 }
 
+.voice__reel-wheel {
+  transform-box: view-box;
+  transform-origin: 38px 38px;
+}
+
+.voice__reel-wheel--right {
+  transform-origin: 222px 38px;
+}
+
+/* The reels turn only while a recording is playing; there is no idle loop. */
+.voice__reel.is-spinning .voice__reel-wheel {
+  animation: reel-spin 11s linear infinite;
+}
+
+.voice__reel.is-spinning .voice__reel-wheel--right {
+  animation-duration: 9s;
+  animation-direction: reverse;
+}
+
+@keyframes reel-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .voice__reel circle,
 .voice__reel path {
   fill: none;
@@ -211,6 +236,7 @@
 
 .voice-card__title {
   margin-top: 0.5rem;
+  overflow-wrap: anywhere;
   color: var(--paper-50);
   font-family: var(--font-display);
   font-size: clamp(1.6rem, 1.3rem + 1.25vw, 2.35rem);
@@ -292,6 +318,29 @@
 
 .voice-card.is-playing .voice-card__play {
   background-color: var(--wax-600);
+}
+
+/* A single soft ring breathes out while the note is playing, then stops. */
+.voice-card.is-playing .voice-card__play::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border: 1px solid var(--gold-400);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: play-ring 2.6s var(--ease-out) infinite;
+}
+
+@keyframes play-ring {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.32);
+  }
 }
 
 .voice-card__spinner {
@@ -547,6 +596,14 @@
   margin-top: 0.9em;
 }
 
+.player-tool:active {
+  transform: scale(0.93);
+}
+
+.voice-card__toggle:active {
+  transform: translateY(1px);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .voice-card__play:hover {
     background-color: var(--wax-600);
@@ -609,5 +666,15 @@
     animation: none;
     border-color: rgba(251, 243, 228, 0.32);
     border-top-color: var(--gold-300);
+  }
+
+  .voice-card.is-playing .voice-card__play::after,
+  .voice__reel.is-spinning .voice__reel-wheel {
+    animation: none;
+  }
+
+  .player-tool:active,
+  .voice-card__toggle:active {
+    transform: none;
   }
 }

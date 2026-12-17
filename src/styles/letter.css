@@ -259,6 +259,7 @@
   width: clamp(3.25rem, 14.5%, 4.4rem);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
+  transition: transform var(--dur-base) var(--ease-out);
 }
 
 .envelope__seal-half {
@@ -364,10 +365,18 @@
     background-color: var(--wax-600);
     border-color: var(--wax-700);
   }
+
+  .envelope-trigger:hover .envelope__seal {
+    transform: translate(-50%, -50%) rotate(-5deg) scale(1.04);
+  }
 }
 
 .envelope-trigger:active .envelope {
   transform: rotate(0.4deg) translateY(-2px);
+}
+
+.envelope-trigger:active .envelope__seal {
+  transform: translate(-50%, -50%) rotate(2deg) scale(0.95);
 }
 
 .envelope-trigger:active .envelope-trigger__cta {
@@ -377,6 +386,10 @@
 /* Opening choreography */
 .envelope-scene.is-opening .envelope {
   transform: rotate(0deg) translateY(-4px);
+}
+
+.envelope-scene.is-opening .envelope__seal {
+  transform: translate(-50%, -50%);
 }
 
 .envelope-scene.is-opening .envelope__flap {
@@ -859,6 +872,7 @@
   line-height: var(--rule);
   resize: vertical;
   overflow-y: auto;
+  overflow-wrap: break-word;
   outline-offset: 5px;
 }
 
@@ -985,6 +999,18 @@
   animation: seal-stamp 600ms var(--ease-out) both;
 }
 
+/* One quiet ripple when the wax sets — never a loop. */
+.wish-card.is-sealed .wish-card__seal-big::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 1px solid var(--wax-500);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: seal-burst 820ms var(--ease-out) 260ms both;
+}
+
 .wish-card__seal-big-ring {
   position: absolute;
   inset: 16%;
@@ -1077,6 +1103,17 @@
   }
 }
 
+@keyframes seal-burst {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.86);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+
 @keyframes wish-reveal {
   from {
     opacity: 0;
@@ -1143,6 +1180,20 @@
   .wish-card__seal-big,
   .wish-card.is-sealing .wish-card__submit svg {
     animation: none;
+  }
+
+  .wish-card.is-sealed .wish-card__seal-big::after {
+    animation: none;
+  }
+
+  .envelope__seal {
+    transition: none;
+  }
+
+  .envelope-trigger:hover .envelope__seal,
+  .envelope-trigger:active .envelope__seal,
+  .envelope-scene.is-opening .envelope__seal {
+    transform: translate(-50%, -50%);
   }
 
   .wish__copy {

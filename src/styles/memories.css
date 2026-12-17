@@ -245,6 +245,7 @@
 
 .memory__title {
   margin-top: 0.4rem;
+  overflow-wrap: anywhere;
   color: var(--text-on-paper);
   font-family: var(--font-display);
   font-size: clamp(1.45rem, 1.2rem + 0.9vw, 2rem);
@@ -420,7 +421,10 @@
   height: 100svh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: calc(env(safe-area-inset-top) + 4.35rem) var(--gutter) calc(env(safe-area-inset-bottom) + 5.25rem);
+  padding-top: calc(env(safe-area-inset-top) + 4.35rem);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 5.25rem);
+  padding-left: max(var(--gutter), env(safe-area-inset-left));
+  padding-right: max(var(--gutter), env(safe-area-inset-right));
   animation: lightbox-body-in 360ms var(--ease-out) both;
 }
 
@@ -506,6 +510,7 @@
 
 .lightbox__title {
   margin-top: 0.55rem;
+  overflow-wrap: anywhere;
   color: var(--paper-50);
   font-family: var(--font-display);
   font-size: clamp(1.85rem, 1.4rem + 2vw, 3.25rem);
@@ -609,8 +614,10 @@
     align-items: flex-start;
     justify-content: center;
     gap: clamp(2rem, 4.2vw, 4.75rem);
-    padding: calc(env(safe-area-inset-top) + 5rem) clamp(5.5rem, 8vw, 8rem)
-      calc(env(safe-area-inset-bottom) + 2.75rem);
+    padding-top: calc(env(safe-area-inset-top) + 5rem);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 2.75rem);
+    padding-left: max(clamp(5.5rem, 8vw, 8rem), env(safe-area-inset-left));
+    padding-right: max(clamp(5.5rem, 8vw, 8rem), env(safe-area-inset-right));
   }
 
   .lightbox__figure {
