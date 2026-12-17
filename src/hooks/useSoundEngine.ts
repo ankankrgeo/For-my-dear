@@ -1,10 +1,15 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { bgmEngine } from '../audio/bgmEngine';
 import { haptic, soundEngine, type SoundName, type SoundPointerType } from '../audio/soundEngine';
 import { voiceEngine } from '../audio/voiceEngine';
 import { useReducedMotion } from './useReducedMotion';
 
 export function useSoundMuted(): boolean {
   return useSyncExternalStore(soundEngine.subscribe, soundEngine.getMutedSnapshot, soundEngine.getMutedSnapshot);
+}
+
+export function useMusicMuted(): boolean {
+  return useSyncExternalStore(bgmEngine.subscribe, bgmEngine.getMutedSnapshot, bgmEngine.getMutedSnapshot);
 }
 
 const INTERACTIVE_SELECTOR = [
@@ -53,7 +58,10 @@ export function useSoundscape(enabled: boolean): void {
   // Gesture unlock: creating the AudioContext is deferred until a real gesture.
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    const unlock = () => soundEngine.unlock();
+    const unlock = () => {
+      soundEngine.unlock();
+      bgmEngine.onUserGesture();
+    };
     const options: AddEventListenerOptions = { capture: true, passive: true };
     document.addEventListener('pointerdown', unlock, options);
     document.addEventListener('touchstart', unlock, options);
@@ -65,12 +73,29 @@ export function useSoundscape(enabled: boolean): void {
     };
   }, []);
 
+  // Background music pauses gently when the tab is hidden and returns on focus.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onVisibility = () => bgmEngine.setPageHidden(document.hidden);
+    onVisibility();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      bgmEngine.setPageHidden(true);
+    };
+  }, []);
+
   // Voice-note auto-ducking: the active engine plus any DOM audio elements.
   useEffect(() => {
     if (typeof document === 'undefined') return;
 
+    const setDucking = (source: string, active: boolean) => {
+      soundEngine.setDucking(source, active);
+      bgmEngine.setDucking(source, active);
+    };
+
     const syncEngine = () => {
-      soundEngine.setDucking('voice-engine', voiceEngine.getSnapshot().status === 'playing');
+      setDucking('voice-engine', voiceEngine.getSnapshot().status === 'playing');
     };
     syncEngine();
     const unsubscribe = voiceEngine.subscribe(syncEngine);
@@ -82,12 +107,12 @@ export function useSoundscape(enabled: boolean): void {
     const onPlay = (event: Event) => {
       if (!isAudio(event.target)) return;
       activeAudio.add(event.target);
-      soundEngine.setDucking('dom-audio', true);
+      setDucking('dom-audio', true);
     };
     const onStop = (event: Event) => {
       if (!isAudio(event.target)) return;
       if (activeAudio.delete(event.target)) {
-        soundEngine.setDucking('dom-audio', activeAudio.size > 0);
+        setDucking('dom-audio', activeAudio.size > 0);
       }
     };
 
@@ -99,8 +124,8 @@ export function useSoundscape(enabled: boolean): void {
       document.removeEventListener('play', onPlay, true);
       document.removeEventListener('pause', onStop, true);
       document.removeEventListener('ended', onStop, true);
-      soundEngine.setDucking('voice-engine', false);
-      soundEngine.setDucking('dom-audio', false);
+      setDucking('voice-engine', false);
+      setDucking('dom-audio', false);
     };
   }, []);
 

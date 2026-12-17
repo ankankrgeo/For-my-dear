@@ -4,7 +4,7 @@ import { useSoundMuted } from '../hooks/useSoundEngine';
 import { SoundOffIcon, SoundOnIcon } from './icons';
 
 /**
- * Quiet sound on/off control in the header. Persists the preference, mirrors
+ * Quiet SFX on/off control in the header. Persists the preference, mirrors
  * state in aria-pressed, and gives an audible confirmation when sound returns.
  */
 export function SoundToggle() {
@@ -24,20 +24,20 @@ export function SoundToggle() {
   return (
     <button
       type="button"
-      className={`sound-toggle ${muted ? 'is-muted' : 'is-on'}`}
+      className={`audio-toggle sound-toggle ${muted ? 'is-muted' : 'is-on'}`}
       onClick={handleClick}
       aria-label={label}
       aria-pressed={!muted}
       title={label}
     >
-      <span className="sound-toggle__icon" aria-hidden="true">
+      <span className="audio-toggle__icon" aria-hidden="true">
         {muted ? <SoundOffIcon size={18} /> : <SoundOnIcon size={18} />}
       </span>
-      <span className={`sound-toggle__dot ${muted ? '' : 'is-on'}`} aria-hidden="true" />
-      <span className="sound-toggle__key" aria-hidden="true">
+      <span className={`audio-toggle__dot ${muted ? '' : 'is-on'}`} aria-hidden="true" />
+      <span className="audio-toggle__key" aria-hidden="true">
         {content.sound.label}
       </span>{' '}
-      <span className="sound-toggle__state" aria-hidden="true">
+      <span className="audio-toggle__state" aria-hidden="true">
         {muted ? content.sound.off : content.sound.on}
       </span>
     </button>

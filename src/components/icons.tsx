@@ -181,6 +181,27 @@ export function SoundOnIcon(props: IconProps) {
   );
 }
 
+export function MusicOnIcon(props: IconProps) {
+  return (
+    <svg {...baseProps(props)}>
+      <path d="M9.5 17.4V6.3l8.2-1.7v10.8" />
+      <ellipse cx="7.3" cy="17.4" rx="2.4" ry="1.9" />
+      <ellipse cx="15.5" cy="15.6" rx="2.4" ry="1.9" />
+    </svg>
+  );
+}
+
+export function MusicOffIcon(props: IconProps) {
+  return (
+    <svg {...baseProps(props)}>
+      <path d="M9.5 17.4V6.3l8.2-1.7v10.8" />
+      <ellipse cx="7.3" cy="17.4" rx="2.4" ry="1.9" />
+      <ellipse cx="15.5" cy="15.6" rx="2.4" ry="1.9" />
+      <path d="m4.2 4.2 15.6 15.6" />
+    </svg>
+  );
+}
+
 export function SoundOffIcon(props: IconProps) {
   return (
     <svg {...baseProps(props)}>

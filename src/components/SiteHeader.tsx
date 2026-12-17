@@ -3,6 +3,7 @@ import { haptic, soundEngine } from '../audio/soundEngine';
 import { content } from '../data/content';
 import { ArrowRightIcon, ContentsIcon } from './icons';
 import { ContentsSheet } from './ContentsSheet';
+import { MusicToggle } from './MusicToggle';
 import { PreviewToggle } from './PreviewToggle';
 import { SoundToggle } from './SoundToggle';
 
@@ -135,7 +136,10 @@ export function SiteHeader({ unlocked, onTogglePreview }: SiteHeaderProps) {
 
           <div className="site-header__actions">
             <PreviewToggle unlocked={unlocked} onToggle={onTogglePreview} variant="header" />
-            <SoundToggle />
+            <div className="audio-controls" role="group" aria-label={content.sound.groupLabel}>
+              <SoundToggle />
+              <MusicToggle />
+            </div>
             {unlocked ? (
               <button
                 type="button"

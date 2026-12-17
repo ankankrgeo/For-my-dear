@@ -17,7 +17,7 @@ export interface PlaySoundOptions {
   pointerType?: SoundPointerType;
 }
 
-const MASTER_LEVEL = 0.24;
+const MASTER_LEVEL = 0.72;
 const MIN_GAIN = 0.0001;
 const PITCH_VARIATION = 0.04;
 const HOVER_THROTTLE_MS = 140;
@@ -79,6 +79,7 @@ export class SoundEngine {
   private master: GainNode | null = null;
   private duckGain: GainNode | null = null;
   private sfxBus: GainNode | null = null;
+  private musicInput: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private unavailable = false;
 
@@ -100,7 +101,6 @@ export class SoundEngine {
 
   /** Safe to call from any gesture listener; never throws when autoplay is blocked. */
   unlock(): void {
-    if (this.muted) return;
     if (!this.ensureGraph()) return;
     const ctx = this.ctx;
     if (!ctx) return;
@@ -112,6 +112,15 @@ export class SoundEngine {
       }
     }
   }
+
+  /** Shared context for companion engines such as background music. */
+  getContext = (): AudioContext | null => {
+    const ctx = this.ctx;
+    return ctx && ctx.state !== 'closed' ? ctx : null;
+  };
+
+  /** Shared soft-limiter input; both SFX and music meet the compressor here. */
+  getMusicInput = (): AudioNode | null => this.musicInput;
 
   toggleMuted(): boolean {
     this.muted = !this.muted;
@@ -201,15 +210,15 @@ export class SoundEngine {
     try {
       const ctx = new Ctor();
       const master = ctx.createGain();
-      master.gain.value = MASTER_LEVEL;
+      master.gain.value = this.muted ? 0 : MASTER_LEVEL;
 
-      // A gentle safety ceiling after the quiet master gain.
+      // Shared gentle safety ceiling so louder SFX and overlapping BGM never clip.
       const limiter = ctx.createDynamicsCompressor();
-      limiter.threshold.value = -20;
-      limiter.knee.value = 24;
-      limiter.ratio.value = 12;
+      limiter.threshold.value = -8;
+      limiter.knee.value = 20;
+      limiter.ratio.value = 8;
       limiter.attack.value = 0.003;
-      limiter.release.value = 0.24;
+      limiter.release.value = 0.25;
 
       const duckGain = ctx.createGain();
       duckGain.gain.value = this.duckSources.size > 0 ? 0 : 1;
@@ -217,15 +226,20 @@ export class SoundEngine {
       const sfxBus = ctx.createGain();
       sfxBus.gain.value = 1;
 
-      sfxBus.connect(duckGain);
-      duckGain.connect(master);
-      master.connect(limiter);
+      const musicInput = ctx.createGain();
+      musicInput.gain.value = 1;
+
+      sfxBus.connect(master);
+      master.connect(duckGain);
+      duckGain.connect(limiter);
+      musicInput.connect(limiter);
       limiter.connect(ctx.destination);
 
       this.ctx = ctx;
       this.master = master;
       this.duckGain = duckGain;
       this.sfxBus = sfxBus;
+      this.musicInput = musicInput;
       this.noiseBuffer = this.createNoiseBuffer(ctx);
       return true;
     } catch {
@@ -234,6 +248,7 @@ export class SoundEngine {
       this.master = null;
       this.duckGain = null;
       this.sfxBus = null;
+      this.musicInput = null;
       this.noiseBuffer = null;
       return false;
     }
@@ -380,24 +395,24 @@ export class SoundEngine {
 
   /* ------------------------------ patches -------------------------------- */
 
-  /** Ultra-short muted wood/glass tick. */
+  /** Short, warm wood/glass tick that carries on small phone speakers. */
   private playTap(ctx: AudioContext, bus: AudioNode, t: number): void {
-    this.tone(ctx, bus, t, { type: 'triangle', frequency: 620, endFrequency: 560, attack: 0.003, release: 0.05, peak: 0.26 });
-    this.tone(ctx, bus, t, { type: 'sine', frequency: 1860, endFrequency: 1560, attack: 0.002, release: 0.026, peak: 0.055 });
-    this.noise(ctx, bus, t, { filter: 'lowpass', frequency: 1700, q: 0.9, attack: 0.002, release: 0.03, peak: 0.085 });
+    this.tone(ctx, bus, t, { type: 'triangle', frequency: 560, endFrequency: 500, attack: 0.003, hold: 0.008, release: 0.07, peak: 0.36 });
+    this.tone(ctx, bus, t, { type: 'sine', frequency: 1560, endFrequency: 1320, attack: 0.002, release: 0.03, peak: 0.085 });
+    this.noise(ctx, bus, t, { filter: 'lowpass', frequency: 1500, q: 0.8, attack: 0.002, release: 0.04, peak: 0.135 });
   }
 
   /** Soft airy percussive tick for photos and touch cards. */
   private playTouch(ctx: AudioContext, bus: AudioNode, t: number): void {
-    this.tone(ctx, bus, t, { type: 'sine', frequency: 410, endFrequency: 360, attack: 0.004, release: 0.075, peak: 0.2 });
-    this.tone(ctx, bus, t, { type: 'triangle', frequency: 820, endFrequency: 760, attack: 0.003, release: 0.04, peak: 0.045 });
-    this.noise(ctx, bus, t, { filter: 'bandpass', frequency: 2300, endFrequency: 1700, q: 0.8, attack: 0.003, release: 0.07, peak: 0.1 });
+    this.tone(ctx, bus, t, { type: 'sine', frequency: 350, endFrequency: 300, attack: 0.004, hold: 0.012, release: 0.095, peak: 0.4 });
+    this.tone(ctx, bus, t, { type: 'triangle', frequency: 720, endFrequency: 650, attack: 0.003, release: 0.05, peak: 0.09 });
+    this.noise(ctx, bus, t, { filter: 'bandpass', frequency: 1800, endFrequency: 1400, q: 0.75, attack: 0.003, release: 0.08, peak: 0.15 });
   }
 
   /** Barely-there micro tick; the caller throttles and checks pointer type. */
   private playHover(ctx: AudioContext, bus: AudioNode, t: number): void {
-    this.tone(ctx, bus, t, { type: 'sine', frequency: 1040, endFrequency: 980, attack: 0.002, release: 0.018, peak: 0.038 });
-    this.noise(ctx, bus, t, { filter: 'lowpass', frequency: 2600, q: 0.6, attack: 0.001, release: 0.012, peak: 0.02 });
+    this.tone(ctx, bus, t, { type: 'sine', frequency: 1000, endFrequency: 940, attack: 0.002, release: 0.02, peak: 0.036 });
+    this.noise(ctx, bus, t, { filter: 'lowpass', frequency: 2400, q: 0.6, attack: 0.001, release: 0.014, peak: 0.018 });
   }
 
   /** Warm rising G-major chime with a soft airy swell. */
@@ -418,19 +433,19 @@ export class SoundEngine {
 
   /** Slow, warm C-major swell when a chapter crosses the reading line. */
   private playSectionEnter(ctx: AudioContext, bus: AudioNode, t: number): void {
-    this.noise(ctx, bus, t, { filter: 'bandpass', frequency: 900, endFrequency: 1400, q: 0.6, attack: 0.3, hold: 0.05, release: 0.7, peak: 0.022 });
-    this.tone(ctx, bus, t, { type: 'sine', frequency: 130.81, attack: 0.32, hold: 0.1, release: 1.0, peak: 0.055 });
-    this.tone(ctx, bus, t, { type: 'sine', frequency: 261.63, attack: 0.22, hold: 0.12, release: 0.85, peak: 0.095 });
-    this.tone(ctx, bus, t + 0.03, { type: 'sine', frequency: 329.63, attack: 0.26, hold: 0.1, release: 0.8, peak: 0.075 });
-    this.tone(ctx, bus, t + 0.06, { type: 'sine', frequency: 392, attack: 0.3, hold: 0.08, release: 0.85, peak: 0.062 });
-    this.tone(ctx, bus, t + 0.12, { type: 'sine', frequency: 523.25, attack: 0.36, hold: 0, release: 0.75, peak: 0.038 });
+    this.noise(ctx, bus, t, { filter: 'bandpass', frequency: 900, endFrequency: 1400, q: 0.6, attack: 0.3, hold: 0.05, release: 0.7, peak: 0.026 });
+    this.tone(ctx, bus, t, { type: 'sine', frequency: 130.81, attack: 0.32, hold: 0.1, release: 1.0, peak: 0.06 });
+    this.tone(ctx, bus, t, { type: 'sine', frequency: 261.63, attack: 0.22, hold: 0.12, release: 0.85, peak: 0.11 });
+    this.tone(ctx, bus, t + 0.03, { type: 'sine', frequency: 329.63, attack: 0.26, hold: 0.1, release: 0.8, peak: 0.088 });
+    this.tone(ctx, bus, t + 0.06, { type: 'sine', frequency: 392, attack: 0.3, hold: 0.08, release: 0.85, peak: 0.07 });
+    this.tone(ctx, bus, t + 0.12, { type: 'sine', frequency: 523.25, attack: 0.36, hold: 0, release: 0.75, peak: 0.045 });
   }
 
-  /** Very faint mechanical detent when stepping between gallery items. */
+  /** Faint mechanical detent when stepping between gallery items, lifted for phone speakers. */
   private playScrollDetent(ctx: AudioContext, bus: AudioNode, t: number): void {
-    this.tone(ctx, bus, t, { type: 'sine', frequency: 170, endFrequency: 140, attack: 0.004, release: 0.045, peak: 0.115 });
-    this.tone(ctx, bus, t, { type: 'triangle', frequency: 900, endFrequency: 700, attack: 0.002, release: 0.025, peak: 0.034 });
-    this.noise(ctx, bus, t, { filter: 'bandpass', frequency: 1900, q: 1.2, attack: 0.002, release: 0.02, peak: 0.038 });
+    this.tone(ctx, bus, t, { type: 'sine', frequency: 170, endFrequency: 140, attack: 0.004, hold: 0.008, release: 0.06, peak: 0.24 });
+    this.tone(ctx, bus, t, { type: 'triangle', frequency: 850, endFrequency: 700, attack: 0.002, release: 0.03, peak: 0.07 });
+    this.noise(ctx, bus, t, { filter: 'bandpass', frequency: 1800, q: 1.1, attack: 0.002, release: 0.03, peak: 0.075 });
   }
 
   /** Warm shimmering arpeggio for a sealed wish or the midnight lift. */

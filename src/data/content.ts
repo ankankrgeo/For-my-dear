@@ -71,6 +71,8 @@ export interface KeepsakeContent {
   media: {
     photosBase: string;
     voicenotesBase: string;
+    /** Optional looping background track (.m4a/.mp3). Empty uses the built-in score. */
+    bgmUrl?: string;
   };
   navigation: NavItem[];
   hero: {
@@ -112,6 +114,14 @@ export interface KeepsakeContent {
     footerToOpened: string;
   };
   sound: {
+    groupLabel: string;
+    label: string;
+    on: string;
+    off: string;
+    turnOn: string;
+    turnOff: string;
+  };
+  music: {
     label: string;
     on: string;
     off: string;
@@ -234,6 +244,7 @@ export const content: KeepsakeContent = {
   media: {
     photosBase: '/media/photos/',
     voicenotesBase: '/media/voicenotes/',
+    bgmUrl: '',
   },
   navigation: [
     { id: 'memories', label: 'Memories', hint: 'Six pieces of 2026' },
@@ -281,11 +292,19 @@ export const content: KeepsakeContent = {
     footerToOpened: 'Preview opened keepsake',
   },
   sound: {
+    groupLabel: 'Sound and music',
     label: 'Sound',
     on: 'On',
     off: 'Off',
     turnOn: 'Sound off. Turn sound on.',
     turnOff: 'Sound on. Turn sound off.',
+  },
+  music: {
+    label: 'Music',
+    on: 'On',
+    off: 'Off',
+    turnOn: 'Music off. Turn music on.',
+    turnOff: 'Music on. Turn music off.',
   },
   memories: {
     yearMark: '2026',
