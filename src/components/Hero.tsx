@@ -10,7 +10,7 @@ interface HeroProps {
 
 export function Hero({ featuredMemory, celebrating = false }: HeroProps) {
   return (
-    <section className={`hero ${celebrating ? 'is-celebrating' : ''}`} aria-labelledby="hero-title">
+    <section className={`hero ${celebrating ? 'is-celebrating' : ''}`} aria-labelledby="hero-title" data-sound-section>
       <div className="hero__inner">
         <h1 id="hero-title" className="hero__title">
           {content.hero.titleLines.map((line) => (

@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { haptic, soundEngine } from '../audio/soundEngine';
 import { content } from '../data/content';
 import { ArrowRightIcon, ContentsIcon } from './icons';
 import { ContentsSheet } from './ContentsSheet';
 import { PreviewToggle } from './PreviewToggle';
+import { SoundToggle } from './SoundToggle';
 
 interface SiteHeaderProps {
   unlocked: boolean;
@@ -16,6 +18,24 @@ export function SiteHeader({ unlocked, onTogglePreview }: SiteHeaderProps) {
   const [activeSection, setActiveSection] = useState('');
   const unlockedRef = useRef(unlocked);
   unlockedRef.current = unlocked;
+  const menuOpenRef = useRef(menuOpen);
+  menuOpenRef.current = menuOpen;
+
+  const openMenu = useCallback(() => {
+    if (menuOpenRef.current) return;
+    menuOpenRef.current = true;
+    soundEngine.play('open');
+    haptic(6);
+    setMenuOpen(true);
+  }, []);
+
+  const closeMenu = useCallback(() => {
+    if (!menuOpenRef.current) return;
+    menuOpenRef.current = false;
+    soundEngine.play('close');
+    haptic(4);
+    setMenuOpen(false);
+  }, []);
 
   // Close the sheet and return to the top of the threshold when the state flips.
   useEffect(() => {
@@ -115,14 +135,16 @@ export function SiteHeader({ unlocked, onTogglePreview }: SiteHeaderProps) {
 
           <div className="site-header__actions">
             <PreviewToggle unlocked={unlocked} onToggle={onTogglePreview} variant="header" />
+            <SoundToggle />
             {unlocked ? (
               <button
                 type="button"
                 className="menu-trigger"
-                onClick={() => setMenuOpen(true)}
+                onClick={openMenu}
                 aria-label={content.ui.openContents}
                 aria-expanded={menuOpen}
                 aria-controls="contents-sheet"
+                data-sound="none"
               >
                 <ContentsIcon size={19} />
                 <span className="menu-trigger__label" aria-hidden="true">
@@ -134,7 +156,7 @@ export function SiteHeader({ unlocked, onTogglePreview }: SiteHeaderProps) {
         </div>
       </header>
 
-      {unlocked ? <ContentsSheet open={menuOpen} onClose={() => setMenuOpen(false)} /> : null}
+      {unlocked ? <ContentsSheet open={menuOpen} onClose={closeMenu} /> : null}
     </>
   );
 }

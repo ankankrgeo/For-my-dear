@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type TouchEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { haptic, soundEngine } from '../audio/soundEngine';
 import { content, type Memory } from '../data/content';
 import { useModal } from '../hooks/useModal';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -40,6 +41,8 @@ export function MemoryLightbox({ items, index, onIndexChange, onClose }: MemoryL
   const requestClose = useCallback(() => {
     if (closingRef.current) return;
     closingRef.current = true;
+    soundEngine.play('close');
+    haptic(5);
     setClosing(true);
     window.clearTimeout(closeTimer.current);
     closeTimer.current = window.setTimeout(onClose, reducedMotion ? 20 : 230);
@@ -48,6 +51,8 @@ export function MemoryLightbox({ items, index, onIndexChange, onClose }: MemoryL
   const go = useCallback(
     (delta: number) => {
       if (closingRef.current || count <= 1) return;
+      soundEngine.play('scrollDetent');
+      haptic(4);
       setDirection(delta > 0 ? 'next' : 'prev');
       onIndexChange((index + delta + count) % count);
     },
@@ -136,6 +141,7 @@ export function MemoryLightbox({ items, index, onIndexChange, onClose }: MemoryL
           onClick={requestClose}
           aria-label={content.ui.lightboxClose}
           data-autofocus
+          data-sound="none"
         >
           <CloseIcon size={22} />
         </button>
@@ -176,6 +182,7 @@ export function MemoryLightbox({ items, index, onIndexChange, onClose }: MemoryL
           className="lightbox__nav lightbox__nav--prev"
           onClick={() => go(-1)}
           aria-label={content.ui.lightboxPrev}
+          data-sound="none"
         >
           <ArrowLeftIcon size={22} />
         </button>
@@ -184,6 +191,7 @@ export function MemoryLightbox({ items, index, onIndexChange, onClose }: MemoryL
           className="lightbox__nav lightbox__nav--next"
           onClick={() => go(1)}
           aria-label={content.ui.lightboxNext}
+          data-sound="none"
         >
           <ArrowRightIcon size={22} />
         </button>

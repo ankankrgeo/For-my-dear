@@ -6,7 +6,7 @@ export function VoiceNotesSection() {
   const snapshot = useVoiceEngine();
 
   return (
-    <section id="voice-notes" className="voice" aria-labelledby="voice-title" tabIndex={-1}>
+    <section id="voice-notes" className="voice" aria-labelledby="voice-title" tabIndex={-1} data-sound-section>
       <div className="container voice__inner">
         <div className="voice__aside">
           <div className="voice__intro" data-reveal>

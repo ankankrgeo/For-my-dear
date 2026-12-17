@@ -1,5 +1,6 @@
 export const WISH_STORAGE_KEY = 'rinky-2027-wish-v1';
 export const WISH_MAX_LENGTH = 280;
+export const SOUND_MUTED_STORAGE_KEY = 'rinky-2027-sound-muted-v1';
 
 export interface StoredWish {
   text: string;
@@ -57,5 +58,26 @@ export function isStorageAvailable(): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** UI sound is on by default; only an explicit opt-out is persisted. */
+export function readSoundMuted(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const stored = window.localStorage.getItem(SOUND_MUTED_STORAGE_KEY);
+    return stored === '1' || stored === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function writeSoundMuted(muted: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (muted) window.localStorage.setItem(SOUND_MUTED_STORAGE_KEY, '1');
+    else window.localStorage.removeItem(SOUND_MUTED_STORAGE_KEY);
+  } catch {
+    // Storage can be unavailable; the in-memory toggle still works for this visit.
   }
 }

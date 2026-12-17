@@ -84,7 +84,14 @@ export function ContentsSheet({ open, onClose }: ContentsSheetProps) {
           <span className="contents-sheet__monogram" aria-hidden="true">
             {content.site.monogram}
           </span>
-          <button type="button" className="icon-button icon-button--dark" onClick={onClose} aria-label={content.ui.closeContents} data-autofocus>
+          <button
+            type="button"
+            className="icon-button icon-button--dark"
+            onClick={onClose}
+            aria-label={content.ui.closeContents}
+            data-autofocus
+            data-sound="none"
+          >
             <CloseIcon size={22} />
           </button>
         </div>
@@ -97,7 +104,7 @@ export function ContentsSheet({ open, onClose }: ContentsSheetProps) {
           <ul>
             {content.navigation.map((item, index) => (
               <li key={item.id} style={{ '--index': index } as CSSProperties}>
-                <a href={`#${item.id}`} onClick={(event) => handleNavigate(event, item.id)}>
+                <a href={`#${item.id}`} onClick={(event) => handleNavigate(event, item.id)} data-sound="none">
                   <span className="contents-sheet__label">{item.label}</span>
                   <span className="contents-sheet__hint">{item.hint}</span>
                   <ArrowRightIcon size={22} />

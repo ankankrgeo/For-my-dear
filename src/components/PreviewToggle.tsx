@@ -24,6 +24,7 @@ export function PreviewToggle({ unlocked, onToggle, variant = 'header', classNam
       onClick={onToggle}
       aria-label={accessibleLabel}
       title={actionLabel}
+      data-sound="none"
     >
       <span className={`preview-toggle__dot ${unlocked ? 'is-open' : ''}`} aria-hidden="true" />
       {variant === 'header' ? <span className="preview-toggle__key">{content.preview.label}</span> : null}{' '}

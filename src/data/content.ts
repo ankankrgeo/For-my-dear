@@ -111,6 +111,13 @@ export interface KeepsakeContent {
     footerToSealed: string;
     footerToOpened: string;
   };
+  sound: {
+    label: string;
+    on: string;
+    off: string;
+    turnOn: string;
+    turnOff: string;
+  };
   memories: {
     yearMark: string;
     titleLead: string;
@@ -272,6 +279,13 @@ export const content: KeepsakeContent = {
     actionToOpened: 'Preview sealed. Switch to the opened 2027 keepsake.',
     footerToSealed: 'Preview sealed countdown',
     footerToOpened: 'Preview opened keepsake',
+  },
+  sound: {
+    label: 'Sound',
+    on: 'On',
+    off: 'Off',
+    turnOn: 'Sound off. Turn sound on.',
+    turnOff: 'Sound on. Turn sound off.',
   },
   memories: {
     yearMark: '2026',

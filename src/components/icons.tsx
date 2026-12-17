@@ -171,6 +171,25 @@ export function HeartSealIcon(props: IconProps) {
   );
 }
 
+export function SoundOnIcon(props: IconProps) {
+  return (
+    <svg {...baseProps(props)}>
+      <path d="M4.5 9.7h3l4-3.2v11l-4-3.2h-3z" />
+      <path d="M14.8 9.3a3.9 3.9 0 0 1 0 5.4" />
+      <path d="M17.4 6.9a7.4 7.4 0 0 1 0 10.2" />
+    </svg>
+  );
+}
+
+export function SoundOffIcon(props: IconProps) {
+  return (
+    <svg {...baseProps(props)}>
+      <path d="M4.5 9.7h3l4-3.2v11l-4-3.2h-3z" />
+      <path d="m15.1 9.6 4.1 4.8M19.2 9.6l-4.1 4.8" />
+    </svg>
+  );
+}
+
 /** A small four-point star used sparingly beside stamps. */
 export function StarMarkIcon(props: IconProps) {
   return (

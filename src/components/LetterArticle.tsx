@@ -54,7 +54,7 @@ export function LetterArticle({ articleRef, onTuckAway }: LetterArticleProps) {
           <StarMarkIcon size={13} />
           <span>{letter.footMark}</span>
         </span>
-        <button type="button" className="letter__tuck" onClick={onTuckAway}>
+        <button type="button" className="letter__tuck" onClick={onTuckAway} data-sound="none">
           <span>{letter.tuckAway}</span>
         </button>
       </footer>

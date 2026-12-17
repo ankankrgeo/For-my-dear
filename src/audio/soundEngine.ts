@@ -1,0 +1,460 @@
+import { readSoundMuted, writeSoundMuted } from '../lib/storage';
+
+export type SoundName =
+  | 'tap'
+  | 'touch'
+  | 'hover'
+  | 'open'
+  | 'close'
+  | 'sectionEnter'
+  | 'scrollDetent'
+  | 'celebrate';
+
+export type SoundPointerType = 'mouse' | 'touch' | 'pen' | 'keyboard' | 'unknown';
+
+export interface PlaySoundOptions {
+  /** Used to keep hover strictly on fine mouse pointers. */
+  pointerType?: SoundPointerType;
+}
+
+const MASTER_LEVEL = 0.24;
+const MIN_GAIN = 0.0001;
+const PITCH_VARIATION = 0.04;
+const HOVER_THROTTLE_MS = 140;
+const AMBIENT_SOUNDS: ReadonlySet<SoundName> = new Set(['hover', 'sectionEnter', 'scrollDetent']);
+
+function getAudioContextCtor(): typeof AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as typeof window & { webkitAudioContext?: typeof AudioContext };
+  return window.AudioContext ?? w.webkitAudioContext ?? null;
+}
+
+export function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
+/** Light tactile tick for touch-capable devices. Silently no-ops elsewhere. */
+export function haptic(pattern: number | number[] = 8): void {
+  try {
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+    navigator.vibrate(pattern);
+  } catch {
+    // Vibration is optional and can be blocked by browser or OS settings.
+  }
+}
+
+interface ToneSpec {
+  type?: OscillatorType;
+  frequency: number;
+  endFrequency?: number;
+  attack: number;
+  hold?: number;
+  release: number;
+  peak: number;
+}
+
+interface NoiseSpec {
+  filter: BiquadFilterType;
+  frequency: number;
+  endFrequency?: number;
+  q?: number;
+  attack: number;
+  hold?: number;
+  release: number;
+  peak: number;
+}
+
+/**
+ * Procedural UI soundscape. Everything is synthesized from sine/triangle
+ * oscillators and short filtered noise bursts — no files, no dependencies.
+ * The context is only ever created from inside a user gesture.
+ */
+export class SoundEngine {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private duckGain: GainNode | null = null;
+  private sfxBus: GainNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+  private unavailable = false;
+
+  private muted = readSoundMuted();
+  private duckSources = new Set<string>();
+  private listeners = new Set<() => void>();
+  private lastHoverAt = Number.NEGATIVE_INFINITY;
+
+  isMuted = (): boolean => this.muted;
+
+  getMutedSnapshot = (): boolean => this.muted;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  /** Safe to call from any gesture listener; never throws when autoplay is blocked. */
+  unlock(): void {
+    if (this.muted) return;
+    if (!this.ensureGraph()) return;
+    const ctx = this.ctx;
+    if (!ctx) return;
+    if (ctx.state !== 'running') {
+      try {
+        void ctx.resume().catch(() => undefined);
+      } catch {
+        // A blocked resume simply waits for the next gesture.
+      }
+    }
+  }
+
+  toggleMuted(): boolean {
+    this.muted = !this.muted;
+    writeSoundMuted(this.muted);
+    this.applyMixLevels();
+    this.listeners.forEach((listener) => listener());
+    return this.muted;
+  }
+
+  /** Voices and any DOM audio can hold the SFX bus at zero while they play. */
+  setDucking(source: string, active: boolean): void {
+    if (active) this.duckSources.add(source);
+    else this.duckSources.delete(source);
+    this.applyMixLevels();
+  }
+
+  play(name: SoundName, options: PlaySoundOptions = {}): void {
+    if (this.muted || this.duckSources.size > 0) return;
+
+    const pointerType = options.pointerType ?? 'unknown';
+    if (name === 'hover') {
+      if (pointerType !== 'mouse') return;
+      const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (nowMs - this.lastHoverAt < HOVER_THROTTLE_MS) return;
+      this.lastHoverAt = nowMs;
+    }
+
+    if (AMBIENT_SOUNDS.has(name) && prefersReducedMotion()) return;
+
+    const ctx = this.ctx;
+    const bus = this.sfxBus;
+    if (!ctx || !bus || ctx.state === 'closed') return;
+
+    if (ctx.state !== 'running') {
+      try {
+        void ctx.resume().catch(() => undefined);
+      } catch {
+        // Keep scheduling; the context may resume before the short patch ends.
+      }
+    }
+
+    const start = ctx.currentTime + 0.006;
+    try {
+      switch (name) {
+        case 'tap':
+          this.playTap(ctx, bus, start);
+          break;
+        case 'touch':
+          this.playTouch(ctx, bus, start);
+          break;
+        case 'hover':
+          this.playHover(ctx, bus, start);
+          break;
+        case 'open':
+          this.playOpen(ctx, bus, start);
+          break;
+        case 'close':
+          this.playClose(ctx, bus, start);
+          break;
+        case 'sectionEnter':
+          this.playSectionEnter(ctx, bus, start);
+          break;
+        case 'scrollDetent':
+          this.playScrollDetent(ctx, bus, start);
+          break;
+        case 'celebrate':
+          this.playCelebrate(ctx, bus, start);
+          break;
+      }
+    } catch {
+      // The audio graph can be interrupted while a tab is suspended; stay silent for this tick.
+    }
+  }
+
+  /* ------------------------------ graph ---------------------------------- */
+
+  private ensureGraph(): boolean {
+    if (this.ctx && this.ctx.state !== 'closed') return true;
+    if (this.unavailable) return false;
+
+    const Ctor = getAudioContextCtor();
+    if (!Ctor) {
+      this.unavailable = true;
+      return false;
+    }
+
+    try {
+      const ctx = new Ctor();
+      const master = ctx.createGain();
+      master.gain.value = MASTER_LEVEL;
+
+      // A gentle safety ceiling after the quiet master gain.
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -20;
+      limiter.knee.value = 24;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.24;
+
+      const duckGain = ctx.createGain();
+      duckGain.gain.value = this.duckSources.size > 0 ? 0 : 1;
+
+      const sfxBus = ctx.createGain();
+      sfxBus.gain.value = 1;
+
+      sfxBus.connect(duckGain);
+      duckGain.connect(master);
+      master.connect(limiter);
+      limiter.connect(ctx.destination);
+
+      this.ctx = ctx;
+      this.master = master;
+      this.duckGain = duckGain;
+      this.sfxBus = sfxBus;
+      this.noiseBuffer = this.createNoiseBuffer(ctx);
+      return true;
+    } catch {
+      this.unavailable = true;
+      this.ctx = null;
+      this.master = null;
+      this.duckGain = null;
+      this.sfxBus = null;
+      this.noiseBuffer = null;
+      return false;
+    }
+  }
+
+  private createNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    const length = Math.max(1, Math.floor(ctx.sampleRate * 1.5));
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i += 1) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    return buffer;
+  }
+
+  private applyMixLevels(): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed') return;
+    if (this.master) this.rampParam(this.master.gain, this.muted ? 0 : MASTER_LEVEL, this.muted ? 0.04 : 0.014);
+    if (this.duckGain) {
+      const target = this.duckSources.size > 0 ? 0 : 1;
+      this.rampParam(this.duckGain.gain, target, target === 0 ? 0.035 : 0.14);
+    }
+  }
+
+  private rampParam(param: AudioParam, target: number, seconds: number): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    try {
+      if (typeof param.cancelAndHoldAtTime === 'function') {
+        param.cancelAndHoldAtTime(now);
+      } else {
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(param.value, now);
+      }
+      param.linearRampToValueAtTime(target, now + seconds);
+    } catch {
+      try {
+        param.value = target;
+      } catch {
+        // The context was closed between scheduling and assignment.
+      }
+    }
+  }
+
+  /* --------------------------- voice helpers ----------------------------- */
+
+  private vary(frequency: number): number {
+    return frequency * (1 + (Math.random() * 2 - 1) * PITCH_VARIATION);
+  }
+
+  /** Exponential attack/release with a hard-zero landing so nothing clicks or pops. */
+  private applyEnvelope(
+    param: AudioParam,
+    start: number,
+    attack: number,
+    hold: number,
+    release: number,
+    peak: number,
+  ): number {
+    const safePeak = Math.max(MIN_GAIN, peak);
+    const attackTime = Math.max(0.002, attack);
+    const holdTime = Math.max(0, hold);
+    const releaseTime = Math.max(0.015, release);
+    const attackEnd = start + attackTime;
+    const releaseStart = attackEnd + holdTime;
+    const end = releaseStart + releaseTime;
+
+    param.setValueAtTime(MIN_GAIN, start);
+    param.exponentialRampToValueAtTime(safePeak, attackEnd);
+    if (holdTime > 0) param.setValueAtTime(safePeak, releaseStart);
+    param.exponentialRampToValueAtTime(MIN_GAIN, end);
+    param.setValueAtTime(0, end + 0.005);
+    return end + 0.035;
+  }
+
+  private tone(ctx: AudioContext, bus: AudioNode, start: number, spec: ToneSpec): void {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = spec.type ?? 'sine';
+    gain.gain.value = 0;
+
+    const frequency = Math.max(20, this.vary(spec.frequency));
+    osc.frequency.setValueAtTime(frequency, start);
+    if (spec.endFrequency) {
+      const end = Math.max(20, this.vary(spec.endFrequency));
+      const glideEnd = start + Math.max(0.03, spec.attack + (spec.hold ?? 0) + spec.release);
+      osc.frequency.exponentialRampToValueAtTime(end, glideEnd);
+    }
+
+    const stopAt = this.applyEnvelope(gain.gain, start, spec.attack, spec.hold ?? 0, spec.release, spec.peak);
+    osc.connect(gain);
+    gain.connect(bus);
+    osc.start(start);
+    osc.stop(stopAt);
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+        gain.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+    };
+  }
+
+  private noise(ctx: AudioContext, bus: AudioNode, start: number, spec: NoiseSpec): void {
+    if (!this.noiseBuffer) return;
+    const source = ctx.createBufferSource();
+    source.buffer = this.noiseBuffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = spec.filter;
+    filter.Q.value = spec.q ?? 0.7;
+    const frequency = Math.max(40, spec.frequency);
+    filter.frequency.setValueAtTime(frequency, start);
+    if (spec.endFrequency) {
+      const end = Math.max(40, spec.endFrequency);
+      filter.frequency.exponentialRampToValueAtTime(
+        end,
+        start + Math.max(0.03, spec.attack + (spec.hold ?? 0) + spec.release),
+      );
+    }
+
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    const stopAt = this.applyEnvelope(gain.gain, start, spec.attack, spec.hold ?? 0, spec.release, spec.peak);
+
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(bus);
+    source.start(start);
+    source.stop(stopAt);
+    source.onended = () => {
+      try {
+        source.disconnect();
+        filter.disconnect();
+        gain.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+    };
+  }
+
+  /* ------------------------------ patches -------------------------------- */
+
+  /** Ultra-short muted wood/glass tick. */
+  private playTap(ctx: AudioContext, bus: AudioNode, t: number): void {
+    this.tone(ctx, bus, t, { type: 'triangle', frequency: 620, endFrequency: 560, attack: 0.003, release: 0.05, peak: 0.26 });
+    this.tone(ctx, bus, t, { type: 'sine', frequency: 1860, endFrequency: 1560, attack: 0.002, release: 0.026, peak: 0.055 });
+    this.noise(ctx, bus, t, { filter: 'lowpass', frequency: 1700, q: 0.9, attack: 0.002, release: 0.03, peak: 0.085 });
+  }
+
+  /** Soft airy percussive tick for photos and touch cards. */
+  private playTouch(ctx: AudioContext, bus: AudioNode, t: number): void {
+    this.tone(ctx, bus, t, { type: 'sine', frequency: 410, endFrequency: 360, attack: 0.004, release: 0.075, peak: 0.2 });
+    this.tone(ctx, bus, t, { type: 'triangle', frequency: 820, endFrequency: 760, attack: 0.003, release: 0.04, peak: 0.045 });
+    this.noise(ctx, bus, t, { filter: 'bandpass', frequency: 2300, endFrequency: 1700, q: 0.8, attack: 0.003, release: 0.07, peak: 0.1 });
+  }
+
+  /** Barely-there micro tick; the caller throttles and checks pointer type. */
+  private playHover(ctx: AudioContext, bus: AudioNode, t: number): void {
+    this.tone(ctx, bus, t, { type: 'sine', frequency: 1040, endFrequency: 980, attack: 0.002, release: 0.018, peak: 0.038 });
+    this.noise(ctx, bus, t, { filter: 'lowpass', frequency: 2600, q: 0.6, attack: 0.001, release: 0.012, peak: 0.02 });
+  }
+
+  /** Warm rising G-major chime with a soft airy swell. */
+  private playOpen(ctx: AudioContext, bus: AudioNode, t: number): void {
+    this.noise(ctx, bus, t, { filter: 'bandpass', frequency: 520, endFrequency: 2400, q: 0.7, attack: 0.08, hold: 0.02, release: 0.24, peak: 0.05 });
+    this.tone(ctx, bus, t, { type: 'sine', frequency: 392, attack: 0.06, hold: 0.05, release: 0.5, peak: 0.13 });
+    this.tone(ctx, bus, t + 0.09, { type: 'sine', frequency: 587.33, attack: 0.06, hold: 0.04, release: 0.5, peak: 0.105 });
+    this.tone(ctx, bus, t + 0.18, { type: 'sine', frequency: 783.99, attack: 0.05, hold: 0.03, release: 0.55, peak: 0.078 });
+    this.tone(ctx, bus, t, { type: 'triangle', frequency: 196, attack: 0.14, hold: 0.08, release: 0.65, peak: 0.042 });
+  }
+
+  /** Soft muted downward thud. */
+  private playClose(ctx: AudioContext, bus: AudioNode, t: number): void {
+    this.tone(ctx, bus, t, { type: 'sine', frequency: 250, endFrequency: 120, attack: 0.008, hold: 0.02, release: 0.2, peak: 0.24 });
+    this.tone(ctx, bus, t + 0.02, { type: 'triangle', frequency: 180, endFrequency: 95, attack: 0.012, hold: 0.01, release: 0.22, peak: 0.125 });
+    this.noise(ctx, bus, t, { filter: 'lowpass', frequency: 600, endFrequency: 220, q: 0.5, attack: 0.006, release: 0.11, peak: 0.08 });
+  }
+
+  /** Slow, warm C-major swell when a chapter crosses the reading line. */
+  private playSectionEnter(ctx: AudioContext, bus: AudioNode, t: number): void {
+    this.noise(ctx, bus, t, { filter: 'bandpass', frequency: 900, endFrequency: 1400, q: 0.6, attack: 0.3, hold: 0.05, release: 0.7, peak: 0.022 });
+    this.tone(ctx, bus, t, { type: 'sine', frequency: 130.81, attack: 0.32, hold: 0.1, release: 1.0, peak: 0.055 });
+    this.tone(ctx, bus, t, { type: 'sine', frequency: 261.63, attack: 0.22, hold: 0.12, release: 0.85, peak: 0.095 });
+    this.tone(ctx, bus, t + 0.03, { type: 'sine', frequency: 329.63, attack: 0.26, hold: 0.1, release: 0.8, peak: 0.075 });
+    this.tone(ctx, bus, t + 0.06, { type: 'sine', frequency: 392, attack: 0.3, hold: 0.08, release: 0.85, peak: 0.062 });
+    this.tone(ctx, bus, t + 0.12, { type: 'sine', frequency: 523.25, attack: 0.36, hold: 0, release: 0.75, peak: 0.038 });
+  }
+
+  /** Very faint mechanical detent when stepping between gallery items. */
+  private playScrollDetent(ctx: AudioContext, bus: AudioNode, t: number): void {
+    this.tone(ctx, bus, t, { type: 'sine', frequency: 170, endFrequency: 140, attack: 0.004, release: 0.045, peak: 0.115 });
+    this.tone(ctx, bus, t, { type: 'triangle', frequency: 900, endFrequency: 700, attack: 0.002, release: 0.025, peak: 0.034 });
+    this.noise(ctx, bus, t, { filter: 'bandpass', frequency: 1900, q: 1.2, attack: 0.002, release: 0.02, peak: 0.038 });
+  }
+
+  /** Warm shimmering arpeggio for a sealed wish or the midnight lift. */
+  private playCelebrate(ctx: AudioContext, bus: AudioNode, t: number): void {
+    this.noise(ctx, bus, t, { filter: 'bandpass', frequency: 3200, endFrequency: 5200, q: 0.7, attack: 0.2, hold: 0.1, release: 0.8, peak: 0.02 });
+    this.tone(ctx, bus, t, { type: 'sine', frequency: 261.63, attack: 0.2, hold: 0.25, release: 1.2, peak: 0.065 });
+    this.tone(ctx, bus, t + 0.04, { type: 'sine', frequency: 392, attack: 0.24, hold: 0.2, release: 1.15, peak: 0.048 });
+
+    const arpeggio = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51];
+    arpeggio.forEach((frequency, index) => {
+      this.tone(ctx, bus, t + index * 0.075, {
+        type: 'sine',
+        frequency,
+        attack: 0.02,
+        hold: 0.02,
+        release: 0.9 + (index % 2) * 0.25,
+        peak: Math.max(0.032, 0.082 - index * 0.008),
+      });
+    });
+
+    this.tone(ctx, bus, t + 0.42, { type: 'sine', frequency: 1567.98, attack: 0.012, release: 0.5, peak: 0.024 });
+    this.tone(ctx, bus, t + 0.58, { type: 'sine', frequency: 2093, attack: 0.012, release: 0.48, peak: 0.018 });
+    this.tone(ctx, bus, t + 0.72, { type: 'sine', frequency: 2637.02, attack: 0.012, release: 0.42, peak: 0.013 });
+  }
+}
+
+export const soundEngine = new SoundEngine();

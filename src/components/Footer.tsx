@@ -16,7 +16,7 @@ export function Footer({ unlocked, onTogglePreview }: FooterProps) {
   const toInitial = content.people.to.slice(0, 1);
 
   return (
-    <footer ref={footerRef} className="site-footer" role="contentinfo">
+    <footer ref={footerRef} className="site-footer" role="contentinfo" data-sound-section>
       <div className="container site-footer__inner" data-reveal>
         <p className="site-footer__closing">
           <span>{content.footer.closingLead}</span> <em>{content.footer.closingAccent}</em>

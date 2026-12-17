@@ -1,4 +1,5 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { haptic, soundEngine } from '../audio/soundEngine';
 import { PEAK_COUNT, voiceEngine } from '../audio/voiceEngine';
 import { content } from '../data/content';
 import { clamp, formatDuration, spokenDuration } from '../lib/time';
@@ -36,6 +37,8 @@ export function WaveformScrubber({ noteId, title, peaks, duration, position }: W
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    soundEngine.play('tap', { pointerType: event.pointerType === 'touch' ? 'touch' : event.pointerType === 'pen' ? 'pen' : 'mouse' });
+    if (event.pointerType !== 'mouse') haptic(4);
     draggingRef.current = true;
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -98,6 +101,7 @@ export function WaveformScrubber({ noteId, title, peaks, duration, position }: W
         return;
     }
     event.preventDefault();
+    soundEngine.play('tap', { pointerType: 'keyboard' });
     voiceEngine.seekSeconds(noteId, clamp(next, 0, duration));
   };
 
@@ -124,6 +128,7 @@ export function WaveformScrubber({ noteId, title, peaks, duration, position }: W
       onPointerCancel={cancelDrag}
       onLostPointerCapture={cancelDrag}
       onKeyDown={onKeyDown}
+      data-sound="none"
     >
       <div className="waveform__bars waveform__bars--base" aria-hidden="true">
         {bars.map((value, i) => (

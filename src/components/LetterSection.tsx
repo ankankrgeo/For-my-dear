@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { haptic, soundEngine } from '../audio/soundEngine';
 import { content } from '../data/content';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { HeartSealIcon } from './icons';
@@ -25,6 +26,8 @@ export function LetterSection() {
 
   const openLetter = () => {
     if (phase !== 'closed') return;
+    soundEngine.play('open');
+    haptic(6);
     setPhase('opening');
     clearOpenTimer();
     openTimer.current = window.setTimeout(
@@ -37,6 +40,8 @@ export function LetterSection() {
 
   const tuckAway = () => {
     clearOpenTimer();
+    soundEngine.play('close');
+    haptic(5);
     setPhase('closed');
   };
 
@@ -66,7 +71,7 @@ export function LetterSection() {
   const sealMonogram = `${content.people.from.slice(0, 1)} · ${content.people.to.slice(0, 1)}`;
 
   return (
-    <section id="letter" className="letter-section" aria-labelledby="letter-title" tabIndex={-1}>
+    <section id="letter" className="letter-section" aria-labelledby="letter-title" tabIndex={-1} data-sound-section>
       <div className="container letter-section__inner">
         <header className="letter-section__header" data-reveal>
           <h2 id="letter-title" className="section-title letter-section__title">
@@ -85,6 +90,7 @@ export function LetterSection() {
                 onClick={openLetter}
                 disabled={phase === 'opening'}
                 aria-label={phase === 'opening' ? letter.envelopeOpening : letter.envelopeAction}
+                data-sound="none"
               >
                 <span className="envelope" aria-hidden="true">
                   <span className="envelope__back" />

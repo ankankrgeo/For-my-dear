@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { haptic, soundEngine } from '../audio/soundEngine';
 import { content } from '../data/content';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import {
@@ -44,6 +45,8 @@ export function WishSection() {
     event.preventDefault();
     const text = draft.trim();
     if (!text || phase === 'sealing') return;
+    soundEngine.play('tap');
+    haptic(5);
     setStatus('');
     setPhase('sealing');
     window.clearTimeout(sealTimer.current);
@@ -57,6 +60,8 @@ export function WishSection() {
         setDraft(text);
         setPhase('sealed');
         setStatus(saved ? content.wish.confirmation : content.wish.storageWarning);
+        soundEngine.play('celebrate');
+        haptic([12, 28, 14]);
       },
       reducedMotion ? 60 : 560,
     );
@@ -85,7 +90,7 @@ export function WishSection() {
   const remaining = WISH_MAX_LENGTH - draft.length;
 
   return (
-    <section id="wish" className="wish theme-paper" aria-labelledby="wish-title" tabIndex={-1}>
+    <section id="wish" className="wish theme-paper" aria-labelledby="wish-title" tabIndex={-1} data-sound-section>
       <span className="wish__ghost-year" aria-hidden="true">
         {content.people.year}
       </span>
@@ -147,6 +152,7 @@ export function WishSection() {
                   type="submit"
                   className="btn btn--wax wish-card__submit"
                   disabled={trimmedLength === 0 || phase === 'sealing'}
+                  data-sound="none"
                 >
                   <HeartSealIcon size={18} />
                   <span>{phase === 'sealing' ? copy.sealing : copy.action}</span>

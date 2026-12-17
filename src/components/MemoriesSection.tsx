@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { soundEngine } from '../audio/soundEngine';
 import { content, type Memory } from '../data/content';
 import { formatLongDate } from '../lib/time';
 import { ArrowRightIcon } from './icons';
@@ -37,6 +38,7 @@ function MemoryCard({ memory, index, onOpen }: MemoryCardProps) {
           onClick={onOpen}
           aria-label={`${content.ui.memoryOpenPrefix} ${memory.title}`}
           aria-describedby={captionId}
+          data-sound="touch"
         />
       </div>
 
@@ -61,8 +63,20 @@ export function MemoriesSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const items = content.memories.items;
 
+  const openMemory = (index: number) => {
+    // The card click supplies the tactile tick + haptic; opening adds the warm chime.
+    soundEngine.play('open');
+    setOpenIndex(index);
+  };
+
   return (
-    <section id="memories" className="memories theme-paper" aria-labelledby="memories-title" tabIndex={-1}>
+    <section
+      id="memories"
+      className="memories theme-paper"
+      aria-labelledby="memories-title"
+      tabIndex={-1}
+      data-sound-section
+    >
       <div className="container memories__inner">
         <header className="memories__header" data-reveal>
           <h2 id="memories-title" className="section-title memories__title">
@@ -81,7 +95,7 @@ export function MemoriesSection() {
 
         <div className="memory-grid">
           {items.map((memory, index) => (
-            <MemoryCard key={memory.id} memory={memory} index={index} onOpen={() => setOpenIndex(index)} />
+            <MemoryCard key={memory.id} memory={memory} index={index} onOpen={() => openMemory(index)} />
           ))}
         </div>
       </div>

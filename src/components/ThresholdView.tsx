@@ -16,7 +16,7 @@ interface ThresholdViewProps {
  */
 export function ThresholdView({ featuredMemory, remainingMs, past, onOpenNow }: ThresholdViewProps) {
   return (
-    <section className="hero hero--threshold" aria-labelledby="threshold-title">
+    <section className="hero hero--threshold" aria-labelledby="threshold-title" data-sound-section>
       <div className="hero__inner">
         <h1 id="threshold-title" className="hero__title">
           {content.hero.titleLines.map((line) => (

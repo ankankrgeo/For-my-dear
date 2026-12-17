@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { haptic, soundEngine } from './audio/soundEngine';
 import { AtmosphereCanvas } from './components/AtmosphereCanvas';
 import { ExperienceView } from './components/ExperienceView';
 import { Footer } from './components/Footer';
@@ -7,6 +8,7 @@ import { SiteHeader } from './components/SiteHeader';
 import { ThresholdView } from './components/ThresholdView';
 import { content } from './data/content';
 import { useCountdown } from './hooks/useCountdown';
+import { useSoundscape } from './hooks/useSoundEngine';
 import { NEW_YEAR_TARGET } from './lib/time';
 
 type ForcedMode = 'locked' | 'unlocked' | null;
@@ -39,6 +41,8 @@ export default function App() {
   const timeReached = arrived || countdown.past;
   const unlocked = forced === 'unlocked' || (forced === null && timeReached);
 
+  useSoundscape(unlocked);
+
   const [curtainOpen, setCurtainOpen] = useState(false);
   const [heroEntering, setHeroEntering] = useState(false);
   const wasUnlocked = useRef(unlocked);
@@ -51,6 +55,8 @@ export default function App() {
 
     if (!was && unlocked && forced === null) {
       // The clock reached midnight: hold the curtain, then lift into the keepsake.
+      soundEngine.play('celebrate');
+      haptic([10, 28, 12]);
       window.scrollTo(0, 0);
       setHeroEntering(false);
       setCurtainOpen(true);
@@ -65,15 +71,21 @@ export default function App() {
 
   const handleTogglePreview = useCallback(() => {
     if (unlocked) {
+      soundEngine.play('close');
+      haptic(6);
       setForced('locked');
       syncPreviewParam(false);
     } else {
+      soundEngine.play('open');
+      haptic(6);
       setForced('unlocked');
       syncPreviewParam(true);
     }
   }, [unlocked]);
 
   const handleOpenNow = useCallback(() => {
+    soundEngine.play('celebrate');
+    haptic([10, 28, 12]);
     setForced(null);
     syncPreviewParam(false);
   }, []);
