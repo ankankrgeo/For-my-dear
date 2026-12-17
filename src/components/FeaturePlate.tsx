@@ -20,10 +20,8 @@ export function FeaturePlate({ memory, note, eager = true }: FeaturePlateProps) 
   return (
     <div className="feature-plate">
       <div className="feature-plate__back" aria-hidden="true">
-        <span className="feature-plate__back-year">{content.memories.yearMark}</span>
         <StarMarkIcon size={18} className="feature-plate__back-star" />
         <span className="feature-plate__back-rule" />
-        <span className="feature-plate__back-caption">{content.hero.plateBackLine}</span>
       </div>
 
       <figure className="feature-plate__print">

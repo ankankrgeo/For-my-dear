@@ -6,10 +6,7 @@
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(58% 52% at 76% 34%, var(--candle-glow) 0%, transparent 68%),
-    radial-gradient(46% 48% at 8% 88%, var(--candle-glow-soft) 0%, transparent 72%),
-    linear-gradient(180deg, var(--ink-950) 0%, var(--ink-900) 58%, var(--ink-950) 100%);
+  background: linear-gradient(180deg, var(--ink-950) 0%, var(--ink-900) 56%, var(--ink-950) 100%);
 }
 
 /* A faint vignette so the embers sit in a room, not a void. */

@@ -36,9 +36,20 @@ export function VoiceNotesSection() {
         </div>
 
         <div className="voice__cards">
-          {content.voice.items.map((note, index) => (
-            <VoiceCard key={note.id} note={note} index={index} snapshot={snapshot} />
-          ))}
+          {content.voice.items.map((note, index) => {
+            const isActive = snapshot.activeId === note.id;
+            return (
+              <VoiceCard
+                key={note.id}
+                note={note}
+                index={index}
+                runtime={snapshot.all[note.id]}
+                isActive={isActive}
+                status={isActive ? snapshot.status : 'idle'}
+                rate={snapshot.rate}
+              />
+            );
+          })}
         </div>
       </div>
     </section>

@@ -286,9 +286,12 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   color: var(--text-on-dark);
-  background:
-    radial-gradient(70% 48% at 80% 8%, var(--candle-glow) 0%, transparent 68%),
-    linear-gradient(180deg, var(--ink-900) 0%, var(--ink-950) 100%);
+  background: linear-gradient(
+    166deg,
+    color-mix(in srgb, var(--ink-900) 84%, var(--gold-700)) 0%,
+    var(--ink-900) 30%,
+    var(--ink-950) 100%
+  );
   animation: sheet-in var(--dur-slow) var(--ease-out) both;
 }
 

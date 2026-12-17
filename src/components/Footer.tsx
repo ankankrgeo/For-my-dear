@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import { content } from '../data/content';
+import { useScrollReveal } from '../hooks/useScrollReveal';
 import { ArrowRightIcon, ArrowUpIcon } from './icons';
 import { PreviewToggle } from './PreviewToggle';
 
@@ -8,12 +10,13 @@ interface FooterProps {
 }
 
 export function Footer({ unlocked, onTogglePreview }: FooterProps) {
+  const footerRef = useRef<HTMLElement | null>(null);
+  useScrollReveal(footerRef, true);
   const fromInitial = content.people.from.slice(0, 1);
   const toInitial = content.people.to.slice(0, 1);
 
   return (
-    <footer className="site-footer" role="contentinfo">
-      <div className="site-footer__glow" aria-hidden="true" />
+    <footer ref={footerRef} className="site-footer" role="contentinfo">
       <div className="container site-footer__inner" data-reveal>
         <p className="site-footer__closing">
           <span>{content.footer.closingLead}</span> <em>{content.footer.closingAccent}</em>

@@ -88,14 +88,11 @@ export function SiteHeader({ unlocked, onTogglePreview }: SiteHeaderProps) {
           .join(' ')}
       >
         <div className="site-header__inner">
-          <a href="#top" className="wordmark" aria-label={`${fromInitial} to ${toInitial} — ${content.footer.backToTop}`}>
-            <span className="wordmark__letter" aria-hidden="true">
-              {fromInitial}
-            </span>
+          <a href="#top" className="wordmark">
+            <span className="wordmark__letter">{fromInitial}</span>
             <ArrowRightIcon size={16} className="wordmark__arrow" />
-            <span className="wordmark__letter" aria-hidden="true">
-              {toInitial}
-            </span>
+            <span className="wordmark__letter">{toInitial}</span>
+            <span className="sr-only">, {content.footer.backToTop}</span>
           </a>
 
           {unlocked ? (

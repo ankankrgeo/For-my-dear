@@ -8,9 +8,12 @@
   padding-block: var(--section-y);
   overflow: clip;
   color: var(--text-on-dark);
-  background:
-    radial-gradient(52% 42% at 50% 42%, var(--candle-glow) 0%, transparent 70%),
-    linear-gradient(180deg, var(--ink-950) 0%, var(--ink-900) 44%, var(--ink-950) 100%);
+  background: linear-gradient(
+    180deg,
+    var(--ink-950) 0%,
+    color-mix(in srgb, var(--ink-900) 88%, var(--gold-700)) 42%,
+    var(--ink-950) 100%
+  );
 }
 
 .letter-section::before {
@@ -283,8 +286,8 @@
   border-radius: 46% 54% 52% 48% / 51% 48% 52% 49%;
   background: radial-gradient(
     circle at 34% 28%,
-    color-mix(in srgb, var(--wax-400) 72%, var(--paper-50)) 0%,
-    var(--wax-500) 46%,
+    var(--wax-500) 0%,
+    var(--wax-600) 46%,
     var(--wax-700) 100%
   );
   color: var(--paper-50);
@@ -645,7 +648,9 @@
   top: clamp(1.25rem, 3vw, 2.75rem);
   right: clamp(-0.5rem, 0.8vw, 1.25rem);
   z-index: 0;
-  color: color-mix(in srgb, var(--paper-400) 44%, transparent);
+  /* A blind-embossed outline, not low-contrast body text: purely decorative. */
+  color: transparent;
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--gold-700) 34%, transparent);
   font-family: var(--font-display);
   font-size: clamp(8rem, 20vw, 21rem);
   font-style: italic;
@@ -802,8 +807,8 @@
   border-radius: 46% 54% 52% 48% / 51% 48% 52% 49%;
   background: radial-gradient(
     circle at 34% 28%,
-    color-mix(in srgb, var(--wax-400) 72%, var(--paper-50)) 0%,
-    var(--wax-500) 48%,
+    var(--wax-500) 0%,
+    var(--wax-600) 48%,
     var(--wax-700) 100%
   );
   color: var(--paper-50);
@@ -837,13 +842,13 @@
   border: 0;
   border-radius: 2px;
   background-color: transparent;
-  background-image: repeating-linear-gradient(
+  background-image: linear-gradient(
     to bottom,
-    transparent 0,
-    transparent calc(var(--rule) - 1px),
-    color-mix(in srgb, var(--paper-400) 68%, transparent) calc(var(--rule) - 1px),
-    color-mix(in srgb, var(--paper-400) 68%, transparent) var(--rule)
+    transparent calc(100% - 1px),
+    color-mix(in srgb, var(--paper-400) 68%, transparent) calc(100% - 1px)
   );
+  background-size: 100% var(--rule);
+  background-repeat: repeat-y;
   background-origin: content-box;
   background-attachment: local;
   color: var(--text-on-paper);
@@ -962,8 +967,8 @@
   border-radius: 46% 54% 52% 48% / 51% 48% 52% 49%;
   background: radial-gradient(
     circle at 34% 28%,
-    color-mix(in srgb, var(--wax-400) 72%, var(--paper-50)) 0%,
-    var(--wax-500) 46%,
+    var(--wax-500) 0%,
+    var(--wax-600) 46%,
     var(--wax-700) 100%
   );
   color: var(--paper-50);

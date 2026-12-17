@@ -22,20 +22,23 @@ function MemoryCard({ memory, index, onOpen }: MemoryCardProps) {
       data-reveal
       style={{ '--reveal-delay': delay } as CSSProperties}
     >
-      <button
-        type="button"
-        className="memory__open"
-        onClick={onOpen}
-        aria-labelledby={titleId}
-        aria-describedby={captionId}
-      >
-        <span className="memory__mat">
+      <div className="memory__media">
+        <div className="memory__mat">
           <MemoryArtwork memory={memory} />
           <span className="memory__view" aria-hidden="true">
             {content.ui.memoryOpenShort} <ArrowRightIcon size={16} />
           </span>
-        </span>
-      </button>
+        </div>
+        {/* The hit area is its own overlay so the button's accessible name is
+            never tangled up with the plate's decorative stamp text. */}
+        <button
+          type="button"
+          className="memory__open"
+          onClick={onOpen}
+          aria-label={`${content.ui.memoryOpenPrefix} ${memory.title}`}
+          aria-describedby={captionId}
+        />
+      </div>
 
       <div className="memory__body">
         <p className="memory__stamp">

@@ -273,8 +273,8 @@
   border-radius: 46% 54% 52% 48% / 51% 48% 52% 49%;
   background: radial-gradient(
     circle at 34% 28%,
-    color-mix(in srgb, var(--wax-400) 72%, var(--paper-50)) 0%,
-    var(--wax-500) 48%,
+    var(--wax-500) 0%,
+    var(--wax-600) 48%,
     var(--wax-700) 100%
   );
   color: var(--paper-50);

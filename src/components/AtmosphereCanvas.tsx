@@ -80,6 +80,7 @@ export function AtmosphereCanvas() {
 
     let width = 0;
     let height = 0;
+    let ambientLayer: HTMLCanvasElement | null = null;
     let embers: Ember[] = [];
     let stars: Star[] = [];
     let rafId = 0;
@@ -116,6 +117,29 @@ export function AtmosphereCanvas() {
       }));
     };
 
+    /**
+     * Paint the two candle pools once per resize into an off-screen layer.
+     * They are large, soft ember sprites, so keeping them off the per-frame
+     * path makes the animation cheaper and the sections need no CSS spotlights.
+     */
+    const buildAmbientLayer = (dpr: number): HTMLCanvasElement | null => {
+      const layer = document.createElement('canvas');
+      layer.width = Math.max(1, Math.round(width * dpr));
+      layer.height = Math.max(1, Math.round(height * dpr));
+      const layerCtx = layer.getContext('2d');
+      if (!layerCtx) return null;
+      layerCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const shortest = Math.min(width, height);
+      const primary = shortest * 1.7;
+      layerCtx.globalAlpha = 0.34;
+      layerCtx.drawImage(emberSprite, width * 0.76 - primary / 2, height * 0.36 - primary / 2, primary, primary);
+      const secondary = shortest * 1.05;
+      layerCtx.globalAlpha = 0.16;
+      layerCtx.drawImage(emberSprite, width * 0.08 - secondary / 2, height * 0.9 - secondary / 2, secondary, secondary);
+      layerCtx.globalAlpha = 1;
+      return layer;
+    };
+
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
@@ -123,12 +147,18 @@ export function AtmosphereCanvas() {
       canvas.width = Math.max(1, Math.round(width * dpr));
       canvas.height = Math.max(1, Math.round(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ambientLayer = buildAmbientLayer(dpr);
       buildParticles();
       if (!running) draw(0);
     };
 
     const draw = (time: number) => {
       ctx.clearRect(0, 0, width, height);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+
+      // Candle pools (pre-rendered): still under reduced motion, identical each frame.
+      if (ambientLayer) ctx.drawImage(ambientLayer, 0, 0, width, height);
 
       // Starlight: tiny, cool-cream specks near the top two-thirds.
       ctx.fillStyle = `rgb(${starRgb[0]}, ${starRgb[1]}, ${starRgb[2]})`;

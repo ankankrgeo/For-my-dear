@@ -8,9 +8,11 @@
   padding-block: clamp(4.5rem, 9vw, 8rem) calc(env(safe-area-inset-bottom) + 2rem);
   overflow: clip;
   color: var(--text-on-dark);
-  background:
-    radial-gradient(58% 78% at 50% 108%, var(--candle-glow) 0%, transparent 70%),
-    var(--ink-950);
+  background: linear-gradient(
+    180deg,
+    var(--ink-950) 0%,
+    color-mix(in srgb, var(--ink-950) 93%, var(--gold-700)) 100%
+  );
   border-top: 1px solid var(--line-dark-soft);
 }
 

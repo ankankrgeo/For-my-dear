@@ -71,8 +71,10 @@ Authored engraved placeholders use one deep mineral/vegetable field each, always
 
 ### Light and texture
 
-- Candlelight is one broad, low-opacity radial pool of `--candle-glow` (`rgba(232, 184, 108, 0.16)`) over `--ink-900`; never a neon glow, never an offset colored halo.
-- Film grain: one fixed, non-animated SVG noise overlay (`--grain-opacity: 0.055`, `mix-blend-mode: soft-light` avoided for cost — plain low-alpha noise) plus a coarser grain inside art plates (`0.09`).
+- Candlelight is painted as two large, soft warm ember sprites in the atmosphere canvas (pre-rendered once per resize). The canvas is the only ambient light source behind the hero; dark sections use directional linear washes mixed from ink and gold-brown, never repeated CSS spotlight gradients. The envelope stage keeps one local radial light pool behind the wax, where a physical candle would sit.
+- Never a neon glow, never an offset colored halo.
+- Film grain: one static, non-animated SVG noise overlay (`--grain-opacity: 0.055`, no blend mode) plus a coarser grain inside art plates (`0.1`).
+- Wax seals use a deep `wax-500 → wax-600 → wax-700` radial material gradient so `paper-50` monogram text stays above 4.8:1 at every point of the seal; gloss comes from inset highlights, never a lighter wash behind the letters.
 - No glassmorphism. No gradient text. No purple, cyan, electric blue, or pure `#000`/`#fff`.
 
 ## Typography
@@ -135,13 +137,13 @@ App
 │  ├─ ExperienceView           unlocked state (also rendered beneath curtain)
 │  │  ├─ Hero                  display title, featured MemoryPlate stack, lede, primary "Begin with a memory"
 │  │  ├─ MemoriesSection       "2026, kept." + intro + MemoryGrid
-│  │  │  └─ MemoryCard         MediaFrame (PhotoFrame | EngravedPlate) + date/tag + title + caption + margin note
+│  │  │  └─ MemoryCard         media frame (Photo | EngravedPlate) + full-card overlay button + date/chapter + title + caption + margin note
 │  │  ├─ Lightbox              portal dialog: figure, meta, prev/next, close, counter, swipe, focus trap
-│  │  ├─ VoiceNotesSection     "Said out loud." + intro + VoiceCard[]
+│  │  ├─ VoiceNotesSection     "Said out loud." + intro + memoised VoiceCard[]
 │  │  │  └─ VoiceCard          PlayButton, WaveformScrubber (role=slider), ±10s, SpeedToggle, timers, TranscriptPanel
 │  │  ├─ LetterSection         "A letter for midnight." + Envelope (closed/opening) → LetterArticle
 │  │  └─ WishSection           "Leave a wish for 2027." + WishCard (composer → sealed → edit)
-│  └─ Footer                   closing line, monogram, back-to-top, PreviewToggle echo
+├─ Footer                      top-level contentinfo: closing line, monogram, back-to-top, PreviewToggle echo
 ├─ PreviewToggle               once in header (mobile & desktop), echoed in footer
 └─ LiveRegion                  route/state announcements
 ```
@@ -204,6 +206,11 @@ When a memory photo is absent, the frame shows an authored **engraved plate**, n
 - Tabular numerals (`font-variant-numeric: tabular-nums`) on countdown, timers, counters.
 - Headings: exactly one `h1` ("Happy New Year, Rinky." in unlocked or threshold); sections use `h2`, memory/voice titles `h3`.
 - Modal surfaces (lightbox, contents sheet) use `role="dialog"`, `aria-modal="true"`, labelled title, focus trap, Escape close, focus return, background `inert`, scroll lock.
+
+## Detector Exceptions
+
+- `italic-serif-display` is intentionally suppressed in `.impeccable/config.json`. The brief pins an expressive editorial display serif and an intimate magazine/keepsake register; every flagged heading (`#hero-title`, `#threshold-title`, `#memories-title`, `#voice-title`, `#letter-title`, `#wish-title`) is set in roman Bodoni Moda with exactly one emphasized italic word. This is the editorial device the rule itself says to judge by context, not an all-italic AI-startup hero.
+- All other detector rules remain enabled. Do not add new exceptions without a named, brief-backed reason.
 
 ## Anti-Patterns (Do Not Ship)
 

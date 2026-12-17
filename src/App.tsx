@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AtmosphereCanvas } from './components/AtmosphereCanvas';
 import { ExperienceView } from './components/ExperienceView';
+import { Footer } from './components/Footer';
 import { MidnightCurtain } from './components/MidnightCurtain';
 import { SiteHeader } from './components/SiteHeader';
 import { ThresholdView } from './components/ThresholdView';
@@ -95,7 +96,7 @@ export default function App() {
 
         <main id="main-content" tabIndex={-1}>
           {unlocked ? (
-            <ExperienceView featuredMemory={featuredMemory} celebrating={heroEntering} onTogglePreview={handleTogglePreview} />
+            <ExperienceView featuredMemory={featuredMemory} celebrating={heroEntering} />
           ) : (
             <ThresholdView
               featuredMemory={featuredMemory}
@@ -105,6 +106,8 @@ export default function App() {
             />
           )}
         </main>
+
+        {unlocked ? <Footer unlocked onTogglePreview={handleTogglePreview} /> : null}
       </div>
 
       <MidnightCurtain active={curtainOpen} onDone={handleCurtainDone} onLift={handleCurtainLift} />

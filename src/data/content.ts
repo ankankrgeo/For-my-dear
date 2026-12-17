@@ -82,7 +82,6 @@ export interface KeepsakeContent {
     dateStamp: string;
     placeStamp: string;
     plateNote: string;
-    plateBackLine: string;
     thresholdLede: string;
     thresholdCtaHint: string;
   };
@@ -244,7 +243,6 @@ export const content: KeepsakeContent = {
     dateStamp: '01 · 01 · 2027',
     placeStamp: 'Midnight, wherever you are',
     plateNote: 'the last chai of 2026. remember?',
-    plateBackLine: 'a year worth keeping',
     thresholdLede:
       'I made you a small keepsake of 2026. It unseals at midnight, your time — but one memory is already peeking out.',
     thresholdCtaHint: 'The memories, voice notes and letter are under the seal.',
@@ -270,8 +268,8 @@ export const content: KeepsakeContent = {
     label: 'Preview',
     sealed: 'Sealed',
     opened: 'Opened',
-    actionToSealed: 'Preview is opened. Switch to the sealed midnight countdown.',
-    actionToOpened: 'Preview is sealed. Switch to the opened 2027 keepsake.',
+    actionToSealed: 'Preview opened. Switch to the sealed midnight countdown.',
+    actionToOpened: 'Preview sealed. Switch to the opened 2027 keepsake.',
     footerToSealed: 'Preview sealed countdown',
     footerToOpened: 'Preview opened keepsake',
   },

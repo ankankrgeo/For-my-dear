@@ -8,10 +8,12 @@
   padding-block: var(--section-y);
   overflow: clip;
   color: var(--text-on-dark);
-  background:
-    radial-gradient(54% 46% at 90% 4%, var(--candle-glow) 0%, transparent 70%),
-    radial-gradient(42% 40% at 2% 92%, var(--candle-glow-soft) 0%, transparent 72%),
-    linear-gradient(180deg, var(--ink-900) 0%, var(--ink-950) 100%);
+  background: linear-gradient(
+    142deg,
+    color-mix(in srgb, var(--ink-850) 80%, var(--gold-700)) 0%,
+    var(--ink-900) 26%,
+    var(--ink-950) 100%
+  );
 }
 
 .voice::before {

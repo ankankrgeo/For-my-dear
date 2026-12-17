@@ -12,26 +12,22 @@ interface PreviewToggleProps {
  * countdown and the opened 2027 keepsake without reloading the page.
  */
 export function PreviewToggle({ unlocked, onToggle, variant = 'header', className = '' }: PreviewToggleProps) {
-  const label = unlocked ? content.preview.actionToSealed : content.preview.actionToOpened;
+  const actionLabel = unlocked ? content.preview.actionToSealed : content.preview.actionToOpened;
+  const stateLabel = unlocked ? content.preview.opened : content.preview.sealed;
+  const footerLabel = unlocked ? content.preview.footerToSealed : content.preview.footerToOpened;
+  const accessibleLabel = variant === 'footer' ? footerLabel : actionLabel;
+
   return (
     <button
       type="button"
       className={`preview-toggle preview-toggle--${variant} ${className}`.trim()}
       onClick={onToggle}
-      aria-label={label}
-      title={label}
+      aria-label={accessibleLabel}
+      title={actionLabel}
     >
       <span className={`preview-toggle__dot ${unlocked ? 'is-open' : ''}`} aria-hidden="true" />
-      {variant === 'header' ? <span className="preview-toggle__key">{content.preview.label}</span> : null}
-      <span className="preview-toggle__state">
-        {variant === 'footer'
-          ? unlocked
-            ? content.preview.footerToSealed
-            : content.preview.footerToOpened
-          : unlocked
-            ? content.preview.opened
-            : content.preview.sealed}
-      </span>
+      {variant === 'header' ? <span className="preview-toggle__key">{content.preview.label}</span> : null}{' '}
+      <span className="preview-toggle__state">{variant === 'footer' ? footerLabel : stateLabel}</span>
     </button>
   );
 }

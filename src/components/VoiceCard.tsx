@@ -1,5 +1,11 @@
-import { useState, type CSSProperties } from 'react';
-import { PEAK_COUNT, createFallbackPeaks, voiceEngine, type VoiceEngineSnapshot } from '../audio/voiceEngine';
+import { memo, useState, type CSSProperties } from 'react';
+import {
+  PEAK_COUNT,
+  createFallbackPeaks,
+  voiceEngine,
+  type TrackRuntime,
+  type VoiceEngineStatus,
+} from '../audio/voiceEngine';
 import { content, type VoiceNote } from '../data/content';
 import { clamp, formatDuration, formatLongDate } from '../lib/time';
 import { ChevronDownIcon, ForwardTenIcon, PauseIcon, PlayIcon, RewindTenIcon } from './icons';
@@ -8,21 +14,25 @@ import { WaveformScrubber } from './WaveformScrubber';
 interface VoiceCardProps {
   note: VoiceNote;
   index: number;
-  snapshot: VoiceEngineSnapshot;
+  runtime: TrackRuntime | undefined;
+  isActive: boolean;
+  status: VoiceEngineStatus;
+  rate: number;
 }
 
-export function VoiceCard({ note, index, snapshot }: VoiceCardProps) {
+/**
+ * Memoised so only the active card re-renders on playback ticks; inactive
+ * cards keep stable runtime references and skip the 30 fps position updates.
+ */
+export const VoiceCard = memo(function VoiceCard({ note, index, runtime, isActive, status, rate }: VoiceCardProps) {
   const [noteOpen, setNoteOpen] = useState(false);
-  const runtime = snapshot.all[note.id];
-  const isActive = snapshot.activeId === note.id;
-  const isPlaying = isActive && snapshot.status === 'playing';
-  const isLoading = isActive && snapshot.status === 'loading';
+  const isPlaying = isActive && status === 'playing';
+  const isLoading = isActive && status === 'loading';
   const position = clamp(runtime?.position ?? 0, 0, runtime?.duration ?? note.duration);
   const duration = runtime?.duration ?? note.duration;
   const peaks = runtime?.peaks ?? createFallbackPeaks(note.demoSeed, PEAK_COUNT);
   const mode = runtime?.mode ?? 'unknown';
   const showSample = isActive && mode === 'demo';
-  const rate = snapshot.rate;
   const panelId = `voice-note-${note.id}`;
 
   const playLabel = `${isPlaying ? content.ui.pauseNote : content.ui.playNote}: ${note.title}`;
@@ -138,4 +148,4 @@ export function VoiceCard({ note, index, snapshot }: VoiceCardProps) {
       </div>
     </article>
   );
-}
+});
