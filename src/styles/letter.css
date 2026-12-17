@@ -1,0 +1,1164 @@
+/* ==========================================================================
+   Sealed letter — envelope theatre, typeset letter, wish keepsake
+   ========================================================================== */
+
+.letter-section {
+  position: relative;
+  z-index: 2;
+  padding-block: var(--section-y);
+  overflow: clip;
+  color: var(--text-on-dark);
+  background:
+    radial-gradient(52% 42% at 50% 42%, var(--candle-glow) 0%, transparent 70%),
+    linear-gradient(180deg, var(--ink-950) 0%, var(--ink-900) 44%, var(--ink-950) 100%);
+}
+
+.letter-section::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 8%;
+  right: 8%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold-500) 50%, transparent);
+  opacity: 0.45;
+}
+
+.letter-section__inner {
+  position: relative;
+}
+
+.letter-section__header {
+  display: grid;
+  gap: 1.2rem;
+  justify-items: center;
+  max-width: 48rem;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.letter-section__title {
+  color: var(--paper-50);
+}
+
+.letter-section__title em {
+  color: var(--gold-400);
+}
+
+.letter-section__intro {
+  max-width: 50ch;
+  color: var(--text-on-dark-soft);
+  font-size: clamp(1.05rem, 0.99rem + 0.28vw, 1.18rem);
+  line-height: 1.68;
+}
+
+.letter-section__stage {
+  position: relative;
+  margin-top: clamp(2.25rem, 5.5vw, 4rem);
+}
+
+/* --- Envelope scene ------------------------------------------------------- */
+
+.envelope-scene {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(1.6rem, 4vw, 2.2rem);
+  padding-block: clamp(0.75rem, 2.5vw, 1.75rem) 0.5rem;
+}
+
+.envelope-scene::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(92vw, 46rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--candle-glow) 0%, transparent 64%);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.envelope-trigger {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(1.6rem, 4vw, 2.2rem);
+  width: min(100%, 30rem);
+  padding: 0.5rem 0.25rem;
+  border-radius: 10px;
+  color: inherit;
+  text-align: center;
+}
+
+.envelope-trigger:focus-visible {
+  outline-offset: 8px;
+}
+
+.envelope-trigger:disabled {
+  cursor: default;
+}
+
+.envelope {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.52 / 1;
+  border-radius: 4px;
+  filter: drop-shadow(0 26px 30px rgba(5, 3, 2, 0.55));
+  transform: rotate(-1.8deg);
+  transition: transform var(--dur-slow) var(--ease-out);
+  perspective: 1000px;
+}
+
+.envelope__back {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  border: 1px solid var(--paper-300);
+  border-radius: 4px;
+  background-color: color-mix(in srgb, var(--paper-200) 86%, var(--paper-300));
+  box-shadow: inset 0 0 0 1px rgba(251, 243, 228, 0.32);
+}
+
+.envelope__peek {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 28%;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 62%;
+  padding: 9% 9% 0;
+  border-radius: 2px;
+  background-color: var(--paper-50);
+  box-shadow: 0 10px 22px -12px rgba(5, 3, 2, 0.55);
+  transform: translateY(0) rotate(-0.8deg);
+  transition: transform 640ms var(--ease-out) 140ms;
+}
+
+.envelope__peek-line {
+  display: block;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background-color: var(--paper-300);
+}
+
+.envelope__peek-line--short {
+  width: 62%;
+}
+
+.envelope__front {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  border-radius: 4px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--paper-200) 86%, var(--paper-50)) 0%,
+    var(--paper-200) 100%
+  );
+}
+
+.envelope__lines {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: block;
+  pointer-events: none;
+}
+
+.envelope__lines svg {
+  width: 100%;
+  height: 100%;
+}
+
+.envelope__lines path {
+  fill: none;
+  stroke: var(--gold-700);
+  stroke-width: 1;
+  opacity: 0.55;
+  vector-effect: non-scaling-stroke;
+}
+
+.envelope__flap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  display: block;
+  width: 100%;
+  height: 58%;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--paper-200) 84%, var(--paper-50)) 0%,
+    color-mix(in srgb, var(--paper-300) 46%, var(--paper-200)) 100%
+  );
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  filter: drop-shadow(0 2px 2px rgba(40, 24, 12, 0.28));
+  transform: rotateX(0deg);
+  transform-origin: top center;
+  transition:
+    transform 620ms var(--ease-out) 40ms,
+    opacity 260ms ease 400ms;
+}
+
+.envelope__to {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 69.5%;
+  z-index: 3;
+  display: block;
+  color: var(--text-on-paper);
+  font-family: var(--font-hand);
+  font-size: clamp(1.65rem, 1.2rem + 2vw, 2.3rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-align: center;
+}
+
+.envelope__from {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 85%;
+  z-index: 3;
+  display: block;
+  color: var(--text-on-paper-soft);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* Wax seal, built from two identical clipped halves so it can part */
+.envelope__seal {
+  position: absolute;
+  left: 50%;
+  top: 55.5%;
+  z-index: 5;
+  display: block;
+  width: clamp(3.25rem, 14.5%, 4.4rem);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+
+.envelope__seal-half {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transition:
+    transform 540ms var(--ease-out) 60ms,
+    opacity 320ms ease 220ms;
+}
+
+.envelope__seal-half--left {
+  clip-path: inset(0 50% 0 0);
+}
+
+.envelope__seal-half--right {
+  clip-path: inset(0 0 0 50%);
+}
+
+.envelope__seal-inner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 46% 54% 52% 48% / 51% 48% 52% 49%;
+  background: radial-gradient(
+    circle at 34% 28%,
+    color-mix(in srgb, var(--wax-400) 72%, var(--paper-50)) 0%,
+    var(--wax-500) 46%,
+    var(--wax-700) 100%
+  );
+  color: var(--paper-50);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 226, 208, 0.28),
+    inset 0 -5px 8px rgba(40, 10, 5, 0.42),
+    0 9px 16px -7px rgba(5, 3, 2, 0.72);
+}
+
+.envelope__seal-ring {
+  position: absolute;
+  inset: 16%;
+  border: 1px solid rgba(251, 243, 228, 0.42);
+  border-radius: 50%;
+}
+
+.envelope__seal-text {
+  position: relative;
+  font-family: var(--font-display);
+  font-size: clamp(0.86rem, 0.78rem + 0.35vw, 1.08rem);
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.envelope-trigger__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 48px;
+  padding: 0.8rem 1.45rem;
+  border: 1px solid var(--wax-600);
+  border-radius: var(--radius-pill);
+  background-color: var(--wax-500);
+  color: var(--paper-50);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.2;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 225, 0.18),
+    0 12px 26px -16px rgba(5, 3, 2, 0.9);
+  transition:
+    background-color var(--dur-fast) var(--ease-soft),
+    border-color var(--dur-fast) var(--ease-soft),
+    transform var(--dur-fast) var(--ease-soft);
+}
+
+.envelope-trigger__cta svg {
+  flex: none;
+}
+
+.envelope-scene__hint {
+  position: relative;
+  z-index: 1;
+  color: var(--text-on-dark-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: 0.07em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .envelope-trigger:hover .envelope {
+    transform: rotate(0deg) translateY(-6px);
+  }
+
+  .envelope-trigger:hover .envelope-trigger__cta {
+    background-color: var(--wax-600);
+    border-color: var(--wax-700);
+  }
+}
+
+.envelope-trigger:active .envelope {
+  transform: rotate(0.4deg) translateY(-2px);
+}
+
+.envelope-trigger:active .envelope-trigger__cta {
+  transform: translateY(1px);
+}
+
+/* Opening choreography */
+.envelope-scene.is-opening .envelope {
+  transform: rotate(0deg) translateY(-4px);
+}
+
+.envelope-scene.is-opening .envelope__flap {
+  z-index: 0;
+  opacity: 0;
+  transform: rotateX(-168deg);
+}
+
+.envelope-scene.is-opening .envelope__peek {
+  z-index: 4;
+  transform: translateY(-82%) rotate(-2deg);
+}
+
+.envelope-scene.is-opening .envelope__seal-half--left {
+  opacity: 0;
+  transform: translate(-13px, 9px) rotate(-19deg);
+}
+
+.envelope-scene.is-opening .envelope__seal-half--right {
+  opacity: 0;
+  transform: translate(14px, -5px) rotate(23deg);
+}
+
+.envelope-scene.is-opening .envelope-trigger__cta {
+  background-color: var(--wax-600);
+}
+
+/* --- The letter ----------------------------------------------------------- */
+
+.letter {
+  position: relative;
+  width: 100%;
+  max-width: 49rem;
+  margin-inline: auto;
+  padding: clamp(2.15rem, 5.4vw, 4.5rem) clamp(1.35rem, 5.2vw, 4.25rem) clamp(1.35rem, 3.2vw, 2.4rem);
+  border-radius: var(--radius-paper);
+  color: var(--text-on-paper);
+  background:
+    radial-gradient(96% 64% at 18% 0%, var(--paper-50) 0%, var(--paper-100) 58%, color-mix(in srgb, var(--paper-100) 86%, var(--paper-200)) 100%);
+  box-shadow:
+    0 38px 84px -36px rgba(5, 3, 2, 0.88),
+    0 1px 0 rgba(255, 246, 229, 0.65) inset;
+  scroll-margin-top: calc(var(--header-h) + 1.25rem);
+  animation: letter-in 680ms var(--ease-out) both;
+}
+
+.letter:focus {
+  outline: none;
+}
+
+.letter__fold {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: clamp(1.9rem, 4.4vw, 2.9rem);
+  aspect-ratio: 1;
+  background: linear-gradient(225deg, color-mix(in srgb, var(--paper-200) 84%, var(--paper-300)) 0%, var(--paper-200) 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  box-shadow: -3px 3px 6px -3px rgba(5, 3, 2, 0.22);
+  pointer-events: none;
+}
+
+.letter__border {
+  position: absolute;
+  inset: clamp(0.6rem, 1.7vw, 1.1rem);
+  border: 1px solid color-mix(in srgb, var(--gold-700) 34%, transparent);
+  pointer-events: none;
+}
+
+.letter__top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  padding-right: clamp(1.2rem, 3vw, 2.2rem);
+}
+
+.letter__stamp {
+  color: var(--text-on-paper-soft);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.letter__mono {
+  color: var(--wax-600);
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.letter__mono span {
+  color: var(--gold-700);
+  font-style: normal;
+}
+
+.letter__rule {
+  display: block;
+  height: 1px;
+  margin-top: 1rem;
+  background: linear-gradient(90deg, var(--gold-700), transparent);
+  opacity: 0.55;
+}
+
+.letter__salutation {
+  margin-top: clamp(1.55rem, 3.4vw, 2.4rem);
+  color: var(--text-on-paper);
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 1.4rem + 1.6vw, 2.65rem);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+.letter__body {
+  max-width: 62ch;
+  margin-top: clamp(1.35rem, 2.6vw, 1.95rem);
+  color: var(--text-on-paper);
+  font-family: var(--font-serif);
+  font-size: var(--text-letter);
+  line-height: 1.9;
+}
+
+.letter__para + .letter__para {
+  margin-top: 1.2em;
+}
+
+.letter__para--first::first-letter {
+  float: left;
+  padding: 0.07em 0.1em 0 0;
+  color: var(--wax-600);
+  font-family: var(--font-display);
+  font-size: 4.1em;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 0.78;
+}
+
+.letter__signoff {
+  margin-top: clamp(1.75rem, 3.4vw, 2.35rem);
+}
+
+.letter__closing {
+  color: var(--text-on-paper-soft);
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  font-style: italic;
+  line-height: 1.6;
+}
+
+.letter__signature {
+  margin-top: 0.1rem;
+  color: var(--wax-600);
+  font-family: var(--font-hand);
+  font-size: clamp(2.6rem, 2.2rem + 1.5vw, 3.5rem);
+  font-weight: 400;
+  line-height: 1.05;
+  transform: rotate(-2deg);
+  transform-origin: left center;
+  width: fit-content;
+}
+
+.letter__postscript {
+  max-width: 62ch;
+  margin-top: clamp(1.55rem, 3vw, 2.15rem);
+  padding-top: 1.2rem;
+  border-top: 1px solid color-mix(in srgb, var(--text-on-paper) 22%, transparent);
+  color: var(--text-on-paper-soft);
+  font-family: var(--font-serif);
+  font-size: 1.03rem;
+  font-style: italic;
+  line-height: 1.75;
+}
+
+.letter__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.85rem 1.25rem;
+  margin-top: clamp(1.7rem, 3vw, 2.3rem);
+}
+
+.letter__foot-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-on-paper-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.letter__foot-mark svg {
+  color: var(--gold-700);
+}
+
+.letter__tuck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--paper-400);
+  border-radius: var(--radius-pill);
+  color: var(--text-on-paper-soft);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  transition:
+    background-color var(--dur-fast) var(--ease-soft),
+    border-color var(--dur-fast) var(--ease-soft),
+    color var(--dur-fast) var(--ease-soft);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .letter__tuck:hover {
+    background-color: var(--paper-200);
+    border-color: var(--gold-500);
+    color: var(--text-on-paper);
+  }
+}
+
+@keyframes letter-in {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.985);
+    clip-path: inset(0 0 9% 0);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* ==========================================================================
+   Wish keepsake
+   ========================================================================== */
+
+.wish {
+  position: relative;
+  z-index: 2;
+  padding-block: var(--section-y) clamp(4.5rem, 8vw, 7rem);
+  overflow: clip;
+  color: var(--text-on-paper);
+  background:
+    radial-gradient(58% 44% at 88% 8%, color-mix(in srgb, var(--gold-400) 24%, transparent) 0%, transparent 70%),
+    linear-gradient(180deg, var(--paper-50) 0%, var(--paper-200) 12%, var(--paper-200) 100%);
+}
+
+.wish__ghost-year {
+  position: absolute;
+  top: clamp(1.25rem, 3vw, 2.75rem);
+  right: clamp(-0.5rem, 0.8vw, 1.25rem);
+  z-index: 0;
+  color: color-mix(in srgb, var(--paper-400) 44%, transparent);
+  font-family: var(--font-display);
+  font-size: clamp(8rem, 20vw, 21rem);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  user-select: none;
+  pointer-events: none;
+}
+
+.wish__inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: clamp(2rem, 5vw, 3.5rem);
+}
+
+.wish__copy {
+  min-width: 0;
+}
+
+.wish__title {
+  color: var(--text-on-paper);
+}
+
+.wish__title em {
+  color: var(--wax-600);
+}
+
+.wish__intro {
+  max-width: 41ch;
+  margin-top: 1.3rem;
+  color: var(--text-on-paper-soft);
+  font-size: clamp(1.05rem, 0.99rem + 0.28vw, 1.18rem);
+  line-height: 1.68;
+}
+
+.wish__mark {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.7rem;
+  color: var(--text-on-paper-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.wish__mark svg {
+  color: var(--wax-600);
+  flex: none;
+}
+
+.wish__mark-rule {
+  width: 3rem;
+  height: 1px;
+  background-color: var(--paper-400);
+}
+
+@media (min-width: 960px) {
+  .wish__inner {
+    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+    align-items: start;
+    column-gap: clamp(2.5rem, 6vw, 6rem);
+  }
+
+  .wish__copy {
+    position: sticky;
+    top: calc(var(--header-h) + 2.5rem);
+    padding-top: 0.5rem;
+  }
+
+  .wish-card {
+    margin-top: 0.25rem;
+  }
+}
+
+/* --- Wish card ------------------------------------------------------------ */
+
+.wish-card {
+  position: relative;
+  width: 100%;
+  max-width: 37rem;
+  margin-inline: auto;
+  padding: clamp(1.3rem, 3.4vw, 2.4rem);
+  border: 1px solid color-mix(in srgb, var(--paper-400) 62%, transparent);
+  border-radius: 3px;
+  background:
+    radial-gradient(120% 100% at 12% 0%, var(--paper-50) 0%, var(--paper-100) 62%, color-mix(in srgb, var(--paper-100) 86%, var(--paper-200)) 100%);
+  box-shadow:
+    var(--shadow-paper),
+    0 30px 60px -32px rgba(5, 3, 2, 0.5);
+}
+
+.wish-card::before {
+  content: '';
+  position: absolute;
+  inset: 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--gold-700) 26%, transparent);
+  pointer-events: none;
+}
+
+.wish-card__form,
+.wish-card__sealed {
+  position: relative;
+  z-index: 1;
+}
+
+.wish-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.wish-card__stamp {
+  color: var(--text-on-paper-soft);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.wish-card__stamp-dot {
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin-inline: 0.4rem;
+  border-radius: 50%;
+  background-color: var(--wax-600);
+  vertical-align: middle;
+}
+
+.wish-card__top .wish-card__stamp {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.1rem;
+}
+
+.wish-card__seal-mini {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.05rem;
+  height: 2.05rem;
+  border-radius: 46% 54% 52% 48% / 51% 48% 52% 49%;
+  background: radial-gradient(
+    circle at 34% 28%,
+    color-mix(in srgb, var(--wax-400) 72%, var(--paper-50)) 0%,
+    var(--wax-500) 48%,
+    var(--wax-700) 100%
+  );
+  color: var(--paper-50);
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: 0 5px 10px -5px rgba(5, 3, 2, 0.5);
+  transform: rotate(8deg);
+}
+
+.wish-card__label {
+  display: block;
+  margin-top: 1.05rem;
+  color: var(--text-on-paper);
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 1.25rem + 0.9vw, 1.9rem);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.wish-card__input {
+  --rule: 2.75rem;
+  display: block;
+  width: 100%;
+  min-height: calc(var(--rule) * 4 + 0.1rem);
+  margin-top: 0.85rem;
+  padding: 0 0.1rem;
+  border: 0;
+  border-radius: 2px;
+  background-color: transparent;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--rule) - 1px),
+    color-mix(in srgb, var(--paper-400) 68%, transparent) calc(var(--rule) - 1px),
+    color-mix(in srgb, var(--paper-400) 68%, transparent) var(--rule)
+  );
+  background-origin: content-box;
+  background-attachment: local;
+  color: var(--text-on-paper);
+  caret-color: var(--wax-600);
+  font-family: var(--font-hand);
+  font-size: clamp(1.28rem, 1.16rem + 0.45vw, 1.5rem);
+  font-weight: 400;
+  line-height: var(--rule);
+  resize: vertical;
+  overflow-y: auto;
+  outline-offset: 5px;
+}
+
+.wish-card__input::placeholder {
+  color: var(--text-on-paper-faint);
+  opacity: 1;
+}
+
+.wish-card__input:focus-visible {
+  outline: 2px solid var(--wax-600);
+  outline-offset: 5px;
+}
+
+.wish-card__input:disabled {
+  opacity: 0.7;
+}
+
+.wish-card__meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.85rem;
+  margin-top: 0.65rem;
+}
+
+.wish-card__help {
+  flex: 1 1 13rem;
+  max-width: 48ch;
+  color: var(--text-on-paper-faint);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+
+.wish-card__help.is-warning {
+  color: var(--wax-600);
+}
+
+.wish-card__count {
+  flex: none;
+  color: var(--text-on-paper-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.wish-card__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.7rem 1rem;
+  margin-top: 1.05rem;
+}
+
+.wish-card__submit {
+  min-height: 48px;
+}
+
+.wish-card__submit svg {
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.wish-card__submit:disabled {
+  border-color: var(--paper-400);
+  background-color: color-mix(in srgb, var(--paper-300) 66%, var(--paper-100));
+  color: var(--text-on-paper-soft);
+  box-shadow: none;
+}
+
+.wish-card__empty {
+  color: var(--text-on-paper-faint);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.wish-card.is-sealing .wish-card__submit svg {
+  animation: seal-press 560ms var(--ease-out) both;
+}
+
+.wish-card.is-sealing .wish-card__submit {
+  border-color: var(--wax-600);
+  background-color: var(--wax-600);
+  color: var(--paper-50);
+}
+
+/* Sealed state */
+.wish-card__sealed {
+  animation: wish-reveal 520ms var(--ease-out) both;
+}
+
+.wish-card__top--sealed {
+  align-items: flex-start;
+}
+
+.wish-card__seal-big {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(3.25rem, 12vw, 4.15rem);
+  aspect-ratio: 1;
+  border-radius: 46% 54% 52% 48% / 51% 48% 52% 49%;
+  background: radial-gradient(
+    circle at 34% 28%,
+    color-mix(in srgb, var(--wax-400) 72%, var(--paper-50)) 0%,
+    var(--wax-500) 46%,
+    var(--wax-700) 100%
+  );
+  color: var(--paper-50);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow:
+    inset 0 2px 4px rgba(255, 226, 208, 0.28),
+    inset 0 -5px 8px rgba(40, 10, 5, 0.42),
+    0 10px 18px -8px rgba(5, 3, 2, 0.55);
+  transform: rotate(7deg);
+  animation: seal-stamp 600ms var(--ease-out) both;
+}
+
+.wish-card__seal-big-ring {
+  position: absolute;
+  inset: 16%;
+  border: 1px solid rgba(251, 243, 228, 0.42);
+  border-radius: 50%;
+}
+
+.wish-card__seal-big-text {
+  position: relative;
+}
+
+.wish-card__sealed-prompt {
+  margin-top: 1.15rem;
+  color: var(--text-on-paper-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.wish-card__wish {
+  margin-top: 0.65rem;
+  color: var(--text-on-paper);
+  font-family: var(--font-hand);
+  font-size: clamp(1.45rem, 1.25rem + 0.85vw, 1.98rem);
+  font-weight: 400;
+  line-height: 1.62;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.wish-card__wish::before {
+  content: '';
+  display: block;
+  width: 2.4rem;
+  height: 1px;
+  margin-bottom: 0.95rem;
+  background-color: var(--wax-600);
+}
+
+.wish-card__sealed-meta {
+  margin-top: 1.15rem;
+  color: var(--text-on-paper-soft);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.wish-card__sealed-meta time {
+  color: var(--text-on-paper);
+}
+
+.wish-card__sealed-note {
+  margin-top: 0.35rem;
+  color: var(--text-on-paper-faint);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.wish-card__sealed-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.4rem;
+  margin-top: 1.4rem;
+  padding-top: 1.05rem;
+  border-top: 1px solid color-mix(in srgb, var(--text-on-paper) 16%, transparent);
+}
+
+.wish-card__sealed-actions .btn {
+  min-height: 44px;
+  font-size: 0.84375rem;
+}
+
+@keyframes seal-press {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  45% {
+    transform: scale(0.8) rotate(-10deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes wish-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes seal-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.2) rotate(-12deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.93) rotate(9deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(7deg);
+  }
+}
+
+@media (max-width: 399px) {
+  .wish-card__input {
+    --rule: 2.55rem;
+    font-size: 1.24rem;
+  }
+
+  .wish-card__count {
+    margin-left: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .envelope,
+  .envelope-trigger__cta,
+  .letter__tuck,
+  .wish-card__submit svg {
+    transition: none;
+  }
+
+  .envelope__flap,
+  .envelope__peek,
+  .envelope__seal-half {
+    transition: none !important;
+  }
+
+  .envelope-trigger:hover .envelope {
+    transform: rotate(-1.8deg);
+  }
+
+  .letter {
+    animation: letter-fade 220ms ease both;
+  }
+
+  .wish-card__sealed {
+    animation: wish-fade 180ms ease both;
+  }
+
+  .wish-card__seal-big,
+  .wish-card.is-sealing .wish-card__submit svg {
+    animation: none;
+  }
+
+  .wish__copy {
+    position: static;
+  }
+}
+
+@keyframes letter-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes wish-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

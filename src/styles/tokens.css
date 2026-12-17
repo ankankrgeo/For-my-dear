@@ -1,0 +1,133 @@
+/* ==========================================================================
+   Midnight Paper — design tokens
+   All colors, type, spacing, shape, depth and motion values live here.
+   Components consume these custom properties; raw values stay out of JSX.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* --- Ink: the dark writing desk ---------------------------------------- */
+  --ink-950: #0f0b08;
+  --ink-900: #16110d;
+  --ink-850: #1d1611;
+  --ink-800: #261d16;
+  --ink-700: #3a2c20;
+  --ink-600: #7c6852;
+
+  /* --- Paper: cream stock, envelopes and light text ----------------------- */
+  --paper-50: #fbf3e4;
+  --paper-100: #f2e6d1;
+  --paper-200: #e7d5b8;
+  --paper-300: #d4bd98;
+  --paper-400: #b79d76;
+
+  /* --- Text roles (contrast-checked pairs in DESIGN.md) ------------------- */
+  --text-on-dark: #f3e9d8;
+  --text-on-dark-soft: #cfbea5;
+  --text-on-dark-faint: #b3a087;
+  --text-on-paper: #241b14;
+  --text-on-paper-soft: #584534;
+  --text-on-paper-faint: #6e5742;
+
+  /* --- Accents: antique gold, sealing wax -------------------------------- */
+  --gold-300: #edd29a;
+  --gold-400: #d6b06d;
+  --gold-500: #b78c4c;
+  --gold-700: #7a5726;
+  --wax-400: #dc6e52;
+  --wax-500: #b44931;
+  --wax-600: #8f3522;
+  --wax-700: #6d271a;
+
+  /* --- Engraved plate fields (decorative only) ---------------------------- */
+  --plate-oxblood: #5a2a23;
+  --plate-moss: #334033;
+  --plate-ochre: #6b4a25;
+  --plate-slate: #2b3038;
+  --plate-ember: #6f3b27;
+  --plate-umber: #463225;
+
+  /* --- Light and texture --------------------------------------------------- */
+  --candle-glow: rgba(232, 184, 108, 0.16);
+  --candle-glow-soft: rgba(232, 184, 108, 0.08);
+  --grain-opacity: 0.055;
+  --texture-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  --line-dark: rgba(214, 176, 109, 0.24);
+  --line-dark-soft: rgba(243, 233, 216, 0.1);
+  --line-paper: rgba(36, 27, 20, 0.16);
+  --line-paper-soft: rgba(36, 27, 20, 0.09);
+
+  /* --- Typefaces (self-hosted via Fontsource) ------------------------------ */
+  --font-display: 'Bodoni Moda Variable', 'Bodoni Moda', Georgia, 'Times New Roman', serif;
+  --font-serif: 'Petrona Variable', 'Petrona', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Hanken Grotesk Variable', 'Hanken Grotesk', 'Avenir Next', 'Segoe UI', sans-serif;
+  --font-mono: 'Spline Sans Mono Variable', 'Spline Sans Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --font-hand: 'Kalam', 'Segoe Print', 'Bradley Hand', cursive;
+
+  /* --- Type scale ---------------------------------------------------------- */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: clamp(1rem, 0.96rem + 0.18vw, 1.125rem);
+  --text-lg: clamp(1.1875rem, 1.1rem + 0.4vw, 1.375rem);
+  --text-xl: clamp(1.375rem, 1.2rem + 0.8vw, 1.875rem);
+  --text-2xl: clamp(1.75rem, 1.35rem + 1.8vw, 2.625rem);
+  --text-3xl: clamp(2.25rem, 1.55rem + 3.3vw, 4rem);
+  --text-section: clamp(2.75rem, 1.75rem + 4.4vw, 5rem);
+  --text-display: clamp(3.55rem, 2.1rem + 6.4vw, 6rem);
+  --text-letter: clamp(1.125rem, 1.05rem + 0.3vw, 1.25rem);
+
+  /* --- Spacing rhythm (4px base) ------------------------------------------ */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+  --space-9: 6rem;
+  --space-10: 8rem;
+  --space-11: 10rem;
+
+  /* --- Layout -------------------------------------------------------------- */
+  --gutter: clamp(1.25rem, 4.5vw, 3rem);
+  --container: 76rem;
+  --container-wide: 84rem;
+  --section-y: clamp(5rem, 9vw, 8.5rem);
+  --header-h: 4rem;
+
+  /* --- Shape --------------------------------------------------------------- */
+  --radius-paper: 2px;
+  --radius-card: 12px;
+  --radius-pill: 999px;
+
+  /* --- Depth: warm dark shadows with offset and soft blur ------------------ */
+  --shadow-paper: 0 1px 0 rgba(255, 246, 229, 0.45) inset, 0 18px 40px -18px rgba(5, 3, 2, 0.65);
+  --shadow-paper-sm: 0 1px 0 rgba(255, 246, 229, 0.4) inset, 0 10px 24px -14px rgba(5, 3, 2, 0.55);
+  --shadow-lift: 0 28px 64px -24px rgba(5, 3, 2, 0.82);
+  --shadow-card-dark: 0 1px 0 rgba(243, 233, 216, 0.04) inset, 0 24px 48px -30px rgba(5, 3, 2, 0.9);
+
+  /* --- Motion -------------------------------------------------------------- */
+  --dur-instant: 100ms;
+  --dur-fast: 160ms;
+  --dur-base: 260ms;
+  --dur-slow: 420ms;
+  --dur-reveal: 640ms;
+  --dur-curtain: 1250ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
+}
+
+@media (min-width: 720px) {
+  :root {
+    --header-h: 4.5rem;
+  }
+}
+
+html {
+  /* Fluid type remains legible in every browser; no zoom hacks. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}

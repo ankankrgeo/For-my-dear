@@ -1,0 +1,28 @@
+/* Fixed atmospheric backdrop: a candle pool and a calm ember canvas. */
+
+.atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 52% at 76% 34%, var(--candle-glow) 0%, transparent 68%),
+    radial-gradient(46% 48% at 8% 88%, var(--candle-glow-soft) 0%, transparent 72%),
+    linear-gradient(180deg, var(--ink-950) 0%, var(--ink-900) 58%, var(--ink-950) 100%);
+}
+
+/* A faint vignette so the embers sit in a room, not a void. */
+.atmosphere::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(92% 88% at 50% 42%, transparent 52%, rgba(4, 2, 1, 0.58) 100%);
+}
+
+.atmosphere__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}

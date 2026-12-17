@@ -23,7 +23,7 @@ Colors are roles, not a mood board. Never use raw values in components; use the 
 | `--ink-850` | `#1d1611` | Raised card / sleeve surface on dark |
 | `--ink-800` | `#261d16` | Resting control surface, hover lift |
 | `--ink-700` | `#3a2c20` | Hairlines and dividers on dark (decorative) |
-| `--ink-600` | `#544334` | Inactive waveform bars, disabled strokes |
+| `--ink-600` | `#7c6852` | Inactive waveform bars, scrollbar thumb, unlit lamp (≥3:1 for UI parts) |
 
 ### Paper (surfaces and light text)
 
