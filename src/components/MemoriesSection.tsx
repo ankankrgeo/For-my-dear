@@ -35,6 +35,7 @@ function MemoryCard({ memory, index, active, onOpen }: MemoryCardProps) {
       }
     >
       <div className="memory__media">
+        <span className="memory__aura" aria-hidden="true" />
         <div className="memory__mat">
           <MemoryArtwork memory={memory} />
           <span className="memory__view" aria-hidden="true">
@@ -120,11 +121,23 @@ function useActiveMemoryIndex(count: number, gridRef: RefObject<HTMLDivElement |
       frame = window.requestAnimationFrame(measure);
     };
 
-    measure();
+    // Scroll/resize keeps the active card synced; IntersectionObserver also
+    // nudges a re-measure whenever cards enter/leave mobile viewports.
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(schedule, {
+        rootMargin: '-15% 0px -15% 0px',
+        threshold: [0, 0.25, 0.5, 0.75, 1],
+      });
+      grid.querySelectorAll<HTMLElement>('.memory').forEach((card) => observer?.observe(card));
+    }
+
+    schedule();
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
+      observer?.disconnect();
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
     };

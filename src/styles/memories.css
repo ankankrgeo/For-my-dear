@@ -6,7 +6,8 @@
   position: relative;
   z-index: 2;
   padding-block: var(--section-y) clamp(4.75rem, 9vw, 8rem);
-  overflow: clip;
+  overflow-x: clip;
+  overflow-y: visible;
   background:
     radial-gradient(64% 38% at 92% 0%, color-mix(in srgb, var(--gold-400) 24%, transparent) 0%, transparent 72%),
     linear-gradient(180deg, var(--paper-50) 0%, var(--paper-100) 11%, var(--paper-100) 100%);
@@ -133,35 +134,32 @@
   overflow: visible;
 }
 
-/* Frame-hugging aura: stacked diffused glows only, toggled via GPU opacity. */
-.memory__media::before {
-  content: '';
+/* Frame-hugging aura: explicit z-index 0 sibling inside the isolated frame
+   wrapper, expanded past the white plate and blurred so it blooms from all
+   four edges. Only opacity animates during scroll. */
+.memory__aura {
   position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 6px;
+  inset: -16px;
+  z-index: 0;
+  display: block;
+  border-radius: 10px;
   pointer-events: none;
-  opacity: 0.2;
-  box-shadow:
-    -4px -4px 16px 0 color-mix(in srgb, var(--amb-1, #572c28) 56%, transparent),
-    4px 4px 16px 0 color-mix(in srgb, var(--amb-2, #654327) 56%, transparent),
-    0 0 28px 4px color-mix(in srgb, var(--amb-1, #572c28) 36%, transparent),
-    0 0 46px 10px color-mix(in srgb, var(--amb-2, #654327) 26%, transparent),
-    0 0 70px 18px color-mix(in srgb, var(--amb-1, #572c28) 16%, transparent),
-    0 0 96px 28px color-mix(in srgb, var(--amb-2, #654327) 8%, transparent);
-  transition: opacity 800ms var(--ease-soft);
+  background: linear-gradient(135deg, var(--amb-1, #572c28) 0%, var(--amb-2, #654327) 100%);
+  filter: blur(34px) saturate(1.3);
+  opacity: 0.35;
+  transition: opacity 700ms var(--ease-soft);
   transform: translateZ(0);
   will-change: opacity;
 }
 
-.memory.is-active .memory__media::before,
-.memory__media:focus-within::before {
-  opacity: 0.46;
+.memory.is-active .memory__aura,
+.memory__media:focus-within .memory__aura {
+  opacity: 0.72;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .memory__media:hover::before {
-    opacity: 0.48;
+  .memory__media:hover .memory__aura {
+    opacity: 0.76;
   }
 }
 
@@ -245,6 +243,8 @@
 }
 
 .memory__body {
+  position: relative;
+  z-index: 2;
   padding: 0.95rem 0.15rem 0;
 }
 
@@ -397,7 +397,9 @@
   position: fixed;
   inset: 0;
   z-index: 350;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   color: var(--text-on-dark);
   cursor: default;
   animation: lightbox-fade 300ms var(--ease-out) both;
@@ -409,7 +411,7 @@
 }
 
 .lightbox__backdrop {
-  position: absolute;
+  position: fixed;
   inset: 0;
   background: radial-gradient(
     68% 62% at 48% 40%,
@@ -419,7 +421,7 @@
 }
 
 .lightbox__top {
-  position: absolute;
+  position: fixed;
   top: 0;
   left: 0;
   right: 0;
@@ -468,9 +470,8 @@
   justify-content: flex-start;
   gap: clamp(1.05rem, 3vh, 1.75rem);
   width: 100%;
-  height: 100svh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  min-height: 100svh;
+  overflow: visible;
   padding-top: calc(env(safe-area-inset-top) + 4.35rem);
   padding-bottom: calc(env(safe-area-inset-bottom) + 5.25rem);
   padding-left: max(var(--gutter), env(safe-area-inset-left));
@@ -507,19 +508,19 @@
    the dark backdrop on all four sides with no rectangular clip. */
 .lightbox__frame {
   position: relative;
-  z-index: 0;
+  isolation: isolate;
   width: 100%;
   overflow: visible;
 }
 
 .lightbox__aura {
   position: absolute;
-  inset: 0;
-  z-index: -1;
+  inset: -18px;
+  z-index: 0;
   display: block;
   overflow: visible;
   pointer-events: none;
-  animation: lightbox-aura-in 600ms var(--ease-out) both;
+  animation: lightbox-aura-in 520ms var(--ease-out) both;
 }
 
 .lightbox__aura-fallback,
@@ -530,16 +531,20 @@
   width: 100%;
   height: 100%;
   max-width: none;
-  border-radius: 4px;
+  border-radius: 6px;
   pointer-events: none;
-  filter: blur(40px) saturate(1.35) brightness(0.85);
+  filter: blur(42px) saturate(1.65) brightness(1.05);
   transform: scale(1.04);
 }
 
 .lightbox__aura-fallback {
-  background: linear-gradient(135deg, var(--amb-1, #572c28) 0%, var(--amb-2, #654327) 100%);
-  opacity: 0.46;
-  transition: opacity 600ms var(--ease-soft);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--amb-1, #572c28) 78%, var(--paper-50)) 0%,
+    color-mix(in srgb, var(--amb-2, #654327) 78%, var(--paper-50)) 100%
+  );
+  opacity: 0.68;
+  transition: opacity 520ms var(--ease-soft);
 }
 
 .lightbox__aura.is-photo .lightbox__aura-fallback {
@@ -550,12 +555,12 @@
   object-fit: cover;
   object-position: 50% 50%;
   opacity: 0;
-  transition: opacity 600ms var(--ease-soft);
+  transition: opacity 520ms var(--ease-soft);
   will-change: opacity;
 }
 
 .lightbox__aura-photo.is-loaded {
-  opacity: 0.46;
+  opacity: 0.7;
 }
 
 .lightbox__mat {
@@ -669,7 +674,7 @@
 
 /* Navigation controls: bottom-centre on phones */
 .lightbox__navs {
-  position: absolute;
+  position: fixed;
   left: 0;
   right: 0;
   bottom: max(0.95rem, env(safe-area-inset-bottom));
@@ -868,7 +873,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .memory__media::before {
+  .memory__aura {
     transition: none;
   }
 
