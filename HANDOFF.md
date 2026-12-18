@@ -5,15 +5,16 @@
 - Complete, static-hostable single-page keepsake: sealed local-time countdown → midnight curtain → memories zine, voice notes, wax-sealed letter, and locally saved wish. Live at **https://ankankrgeo.github.io/** (GitHub Pages; `main` auto-deploys via `.github/workflows/deploy.yml`). Audio/touch final code: `255b0d9`; the handoff/cleanup commit follows it.
 - Verified green: `npx tsc --noEmit` and `npm run build` (last build: JS ~116 KB gzip, CSS ~23 KB gzip). Full SFX, BGM, voice playback, touch FX, accessibility, mobile ergonomics, and reduced-motion support are already built.
 - **Memories wired:** all 16 `.webp` photos in `public/media/photos/` (lowercase kebab-case) are live in `content.memories.items` with exact ratios, optional dates, pre-extracted `ambientColors`, and frame-hugging ambient auras (per-card perimeter halo on the collage + blurred-photo ambilight behind the lightbox print). Voice notes/letter/name copy still contain sample text; `public/media/voicenotes/` is still empty.
+- **Reload hardening:** shared `MemoryArtwork` + `LightboxAura` use `useResilientImage` (cached-image `complete`/`naturalWidth` guard, 2 transient retries, 500ms fallback hold, 400ms crossfade), `imagePreloader.ts` warms the 16 photos after mount in small batches, `useScrollReveal` has above-fold immediate reveal + rect sweep fail-safes, and `ErrorBoundary` wraps the app, memories, and lightbox. Collage/lightbox auras are permanent z-index 0 siblings above which the plate/photo mat sits at z-index 1, independent of image load state.
 
 ## 2. Repo Map
 
 - `src/data/content.ts` — the single source for all copy, memories, voice-note metadata/transcripts, letter, wish wording, media paths, and `bgmUrl`.
 - `public/media/music/` — active BGM `cornfield-chase-master.mp3`; `public/media/photos/` — 16 lowercase `.webp` memories (mixed ratios, `.gitkeep` alongside); `public/media/voicenotes/` — drop-in recordings.
-- `src/App.tsx`, `src/components/` — threshold/opened state, header, sections, lightbox, letter, wish, audio toggles; `src/components/plates/` holds authored SVG fallback art.
+- `src/App.tsx`, `src/components/` — threshold/opened state, header, sections, lightbox, letter, wish, audio toggles; `src/components/plates/` holds authored SVG fallback art; `src/components/ErrorBoundary.tsx` is the calm recovery boundary for app/memories/lightbox.
 - `src/audio/` — `soundEngine.ts` (UI SFX), `bgmEngine.ts` (file-only looping BGM player), `voiceEngine.ts` (voice-note player).
-- `src/hooks/` + `src/lib/` — countdown, modal, reduced motion, scroll reveal, sound wiring/ducking, storage keys, time/date helpers.
-- `src/styles/` — self-hosted-font styling and tokens: `tokens.css`, `base.css`, `header.css`, `hero.css`, `plates.css`, `memories.css`, `voice.css`, `letter.css`, `footer.css`, `atmosphere.css`, `tactile.css`.
+- `src/hooks/` + `src/lib/` — countdown, modal, reduced motion, scroll reveal, `useResilientImage.ts` (cached/retry/500ms hold photo state), `imagePreloader.ts` (batched background preload cache), sound wiring/ducking, storage keys, time/date helpers.
+- `src/styles/` — self-hosted-font styling and tokens: `tokens.css`, `base.css`, `header.css`, `hero.css`, `plates.css`, `memories.css`, `voice.css`, `letter.css`, `footer.css`, `atmosphere.css`, `tactile.css`, `error-boundary.css`.
 - `tests/` — six real Playwright specs (a11y/axe, ergonomics, memories, threshold, voice, letter/wish); `playwright.config.ts`, `package.json`, `vite.config.ts`, `tsconfig.json`.
 - `.github/workflows/deploy.yml` — build + GitHub Pages deploy. `MEDIA_GUIDE.md` — detailed media/copy walkthrough; `PRODUCT.md` + `DESIGN.md` — product/visual specs.
 

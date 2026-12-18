@@ -59,8 +59,12 @@ export function useSoundscape(enabled: boolean): void {
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const unlock = () => {
-      soundEngine.unlock();
-      bgmEngine.onUserGesture();
+      try {
+        soundEngine.unlock();
+        bgmEngine.onUserGesture();
+      } catch {
+        // Audio is progressive: restricted browsers simply stay silent.
+      }
     };
     const options: AddEventListenerOptions = { capture: true, passive: true };
     document.addEventListener('pointerdown', unlock, options);
@@ -76,12 +80,22 @@ export function useSoundscape(enabled: boolean): void {
   // Background music pauses gently when the tab is hidden and returns on focus.
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    const onVisibility = () => bgmEngine.setPageHidden(document.hidden);
+    const onVisibility = () => {
+      try {
+        bgmEngine.setPageHidden(document.hidden);
+      } catch {
+        // Visibility sync is best-effort.
+      }
+    };
     onVisibility();
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
-      bgmEngine.setPageHidden(true);
+      try {
+        bgmEngine.setPageHidden(true);
+      } catch {
+        // Ignore teardown failures in restricted audio stacks.
+      }
     };
   }, []);
 
@@ -90,8 +104,12 @@ export function useSoundscape(enabled: boolean): void {
     if (typeof document === 'undefined') return;
 
     const setDucking = (source: string, active: boolean) => {
-      soundEngine.setDucking(source, active);
-      bgmEngine.setDucking(source, active);
+      try {
+        soundEngine.setDucking(source, active);
+        bgmEngine.setDucking(source, active);
+      } catch {
+        // Ducking must never break playback or the page.
+      }
     };
 
     const syncEngine = () => {
@@ -198,40 +216,55 @@ export function useSoundscape(enabled: boolean): void {
 
   // One section chime per entry, with a cooldown; the first observation only primes state.
   useEffect(() => {
-    if (!enabled || reducedMotion || typeof IntersectionObserver === 'undefined') return;
+    if (!enabled || reducedMotion || typeof document === 'undefined') return;
+    if (typeof IntersectionObserver === 'undefined') return;
     const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-sound-section]'));
     if (sections.length === 0) return;
 
     const initialized = new WeakSet<Element>();
     const inView = new WeakSet<Element>();
     let lastPlayedAt = Number.NEGATIVE_INFINITY;
+    let observer: IntersectionObserver;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          const el = entry.target;
-          if (!initialized.has(el)) {
-            initialized.add(el);
-            if (entry.isIntersecting) inView.add(el);
-            return;
+    try {
+      observer = new IntersectionObserver(
+        (entries) => {
+          try {
+            entries.forEach((entry) => {
+              const el = entry.target;
+              if (!initialized.has(el)) {
+                initialized.add(el);
+                if (entry.isIntersecting) inView.add(el);
+                return;
+              }
+
+              if (entry.isIntersecting) {
+                if (inView.has(el)) return;
+                inView.add(el);
+                const now = performance.now();
+                if (now - lastPlayedAt < SECTION_COOLDOWN_MS) return;
+                lastPlayedAt = now;
+                soundEngine.play('sectionEnter');
+              } else {
+                inView.delete(el);
+              }
+            });
+          } catch {
+            // A chime is optional; never let observation errors surface.
           }
-
-          if (entry.isIntersecting) {
-            if (inView.has(el)) return;
-            inView.add(el);
-            const now = performance.now();
-            if (now - lastPlayedAt < SECTION_COOLDOWN_MS) return;
-            lastPlayedAt = now;
-            soundEngine.play('sectionEnter');
-          } else {
-            inView.delete(el);
-          }
-        });
-      },
-      { threshold: 0.2, rootMargin: '-20% 0px -15% 0px' },
-    );
-
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
+        },
+        { threshold: 0.2, rootMargin: '-20% 0px -15% 0px' },
+      );
+      sections.forEach((section) => observer.observe(section));
+    } catch {
+      return;
+    }
+    return () => {
+      try {
+        observer.disconnect();
+      } catch {
+        // Ignore teardown failures.
+      }
+    };
   }, [enabled, reducedMotion]);
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 
 import { soundEngine } from '../audio/soundEngine';
 import { content, type Memory } from '../data/content';
 import { formatLongDate } from '../lib/time';
+import { ErrorBoundary } from './ErrorBoundary';
 import { ArrowRightIcon } from './icons';
 import { MemoryArtwork } from './MemoryArtwork';
 import { MemoryLightbox } from './MemoryLightbox';
@@ -124,12 +125,16 @@ function useActiveMemoryIndex(count: number, gridRef: RefObject<HTMLDivElement |
     // Scroll/resize keeps the active card synced; IntersectionObserver also
     // nudges a re-measure whenever cards enter/leave mobile viewports.
     let observer: IntersectionObserver | null = null;
-    if (typeof IntersectionObserver !== 'undefined') {
-      observer = new IntersectionObserver(schedule, {
-        rootMargin: '-15% 0px -15% 0px',
-        threshold: [0, 0.25, 0.5, 0.75, 1],
-      });
-      grid.querySelectorAll<HTMLElement>('.memory').forEach((card) => observer?.observe(card));
+    try {
+      if (typeof IntersectionObserver !== 'undefined') {
+        observer = new IntersectionObserver(schedule, {
+          rootMargin: '-15% 0px -15% 0px',
+          threshold: [0, 0.25, 0.5, 0.75, 1],
+        });
+        grid.querySelectorAll<HTMLElement>('.memory').forEach((card) => observer?.observe(card));
+      }
+    } catch {
+      observer = null;
     }
 
     schedule();
@@ -197,12 +202,14 @@ export function MemoriesSection() {
       </div>
 
       {openIndex !== null ? (
-        <MemoryLightbox
-          items={items}
-          index={openIndex}
-          onIndexChange={setOpenIndex}
-          onClose={() => setOpenIndex(null)}
-        />
+        <ErrorBoundary scope="lightbox">
+          <MemoryLightbox
+            items={items}
+            index={openIndex}
+            onIndexChange={setOpenIndex}
+            onClose={() => setOpenIndex(null)}
+          />
+        </ErrorBoundary>
       ) : null}
     </section>
   );

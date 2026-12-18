@@ -4,6 +4,7 @@ import { haptic, soundEngine } from '../audio/soundEngine';
 import { content, type Memory } from '../data/content';
 import { useModal } from '../hooks/useModal';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { useResilientImage } from '../hooks/useResilientImage';
 import { formatLongDate, pad2 } from '../lib/time';
 import { ArrowLeftIcon, ArrowRightIcon, CloseIcon } from './icons';
 import { MemoryArtwork, getMemorySrc } from './MemoryArtwork';
@@ -11,24 +12,27 @@ import { MemoryArtwork, getMemorySrc } from './MemoryArtwork';
 /**
  * Backlit ambilight aura: a blurred, slightly saturated duplicate of the photo
  * sits behind the mounted print so every edge glows with that side's colors.
- * Fake feathered ambientColors gradient only shows before load / on error.
+ * The ambientColors gradient covers the brief load window; the photo aura
+ * crossfades in above it and the wrapper itself never fades out.
  */
 function LightboxAura({ memory }: { memory: Memory }) {
   const src = getMemorySrc(memory);
-  const [state, setState] = useState<'loading' | 'loaded' | 'failed'>(src ? 'loading' : 'failed');
+  const { imgRef, frameRef, currentSrc, attempt, loaded, failed, onLoad, onError } = useResilientImage(src, 0);
 
   return (
-    <div className={`lightbox__aura${state === 'loaded' ? ' is-photo' : ''}`} aria-hidden="true">
+    <div ref={frameRef} className={`lightbox__aura${loaded ? ' is-photo' : ''}`} aria-hidden="true">
       <span className="lightbox__aura-fallback" />
-      {src ? (
+      {!failed && currentSrc ? (
         <img
-          className="lightbox__aura-photo"
-          src={src}
+          key={attempt}
+          ref={imgRef}
+          className={`lightbox__aura-photo${loaded ? ' is-loaded' : ''}`}
+          src={currentSrc}
           alt=""
           aria-hidden="true"
           draggable={false}
-          onLoad={() => setState('loaded')}
-          onError={() => setState('failed')}
+          onLoad={onLoad}
+          onError={onError}
         />
       ) : null}
     </div>

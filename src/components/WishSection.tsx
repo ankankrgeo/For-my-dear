@@ -24,6 +24,7 @@ export function WishSection() {
   const [status, setStatus] = useState('');
   const reducedMotion = useReducedMotion();
   const sealTimer = useRef(0);
+  const focusFrame = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const mounted = useRef(true);
 
@@ -32,13 +33,21 @@ export function WishSection() {
     return () => {
       mounted.current = false;
       window.clearTimeout(sealTimer.current);
+      if (focusFrame.current) window.cancelAnimationFrame(focusFrame.current);
     };
   }, []);
 
   const focusInput = () => {
-    window.requestAnimationFrame(() => {
+    if (focusFrame.current) window.cancelAnimationFrame(focusFrame.current);
+    try {
+      focusFrame.current = window.requestAnimationFrame(() => {
+        focusFrame.current = 0;
+        if (!mounted.current) return;
+        inputRef.current?.focus({ preventScroll: true });
+      });
+    } catch {
       inputRef.current?.focus({ preventScroll: true });
-    });
+    }
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {

@@ -10,12 +10,14 @@ import { TouchEffects } from './components/TouchEffects';
 import { content } from './data/content';
 import { useCountdown } from './hooks/useCountdown';
 import { useSoundscape } from './hooks/useSoundEngine';
+import { preloadMemoryImages } from './lib/imagePreloader';
 import { NEW_YEAR_TARGET } from './lib/time';
 
 type ForcedMode = 'locked' | 'unlocked' | null;
 
 function readPreviewParam(): boolean {
   try {
+    if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('preview') === 'true';
   } catch {
     return false;
@@ -24,6 +26,7 @@ function readPreviewParam(): boolean {
 
 function syncPreviewParam(on: boolean): void {
   try {
+    if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
     if (on) url.searchParams.set('preview', 'true');
     else url.searchParams.delete('preview');
@@ -43,6 +46,12 @@ export default function App() {
   const unlocked = forced === 'unlocked' || (forced === null && timeReached);
 
   useSoundscape(unlocked);
+
+  // Quietly warm the memory photos after first paint; never blocks render.
+  useEffect(() => {
+    const cancelPreload = preloadMemoryImages(content.memories.items);
+    return cancelPreload;
+  }, []);
 
   const [curtainOpen, setCurtainOpen] = useState(false);
   const [heroEntering, setHeroEntering] = useState(false);

@@ -19,6 +19,7 @@ export function ContentsSheet({ open, onClose }: ContentsSheetProps) {
   const [closing, setClosing] = useState(false);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const closeTimer = useRef(0);
+  const navTimer = useRef(0);
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
@@ -52,18 +53,30 @@ export function ContentsSheet({ open, onClose }: ContentsSheetProps) {
 
   useModal({ active: rendered, containerRef: sheetRef, onClose, initialFocusSelector: '[data-autofocus]' });
 
-  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(closeTimer.current);
+      window.clearTimeout(navTimer.current);
+    },
+    [],
+  );
 
   if (!rendered) return null;
 
   const handleNavigate = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
     event.preventDefault();
     onClose();
-    window.setTimeout(
+    window.clearTimeout(navTimer.current);
+    navTimer.current = window.setTimeout(
       () => {
         const target = document.getElementById(id);
-        target?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
-        target?.focus({ preventScroll: true });
+        if (!target) return;
+        try {
+          target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+        } catch {
+          // Navigation still lands on the target if smooth scroll is restricted.
+        }
+        target.focus({ preventScroll: true });
       },
       reducedMotion ? 70 : 330,
     );

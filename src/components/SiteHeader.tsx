@@ -52,7 +52,9 @@ export function SiteHeader({ unlocked, onTogglePreview }: SiteHeaderProps) {
   useEffect(() => {
     let lastY = window.scrollY;
     let ticking = false;
+    let frame = 0;
     const update = () => {
+      frame = 0;
       ticking = false;
       const y = Math.max(0, window.scrollY);
       setScrolled(y > 24);
@@ -66,11 +68,18 @@ export function SiteHeader({ unlocked, onTogglePreview }: SiteHeaderProps) {
     const onScroll = () => {
       if (ticking) return;
       ticking = true;
-      requestAnimationFrame(update);
+      try {
+        frame = requestAnimationFrame(update);
+      } catch {
+        update();
+      }
     };
     update();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, []);
 
   // Highlight the chapter currently crossing the middle of the viewport.
@@ -80,16 +89,31 @@ export function SiteHeader({ unlocked, onTogglePreview }: SiteHeaderProps) {
       .map((item) => document.getElementById(item.id))
       .filter((section): section is HTMLElement => Boolean(section));
     if (sections.length === 0) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) setActiveSection(entry.target.id);
-        });
-      },
-      { rootMargin: '-42% 0px -52% 0px', threshold: 0 },
-    );
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
+    let observer: IntersectionObserver;
+    try {
+      observer = new IntersectionObserver(
+        (entries) => {
+          try {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) setActiveSection(entry.target.id);
+            });
+          } catch {
+            // Highlighting is decorative; never let it break navigation.
+          }
+        },
+        { rootMargin: '-42% 0px -52% 0px', threshold: 0 },
+      );
+      sections.forEach((section) => observer.observe(section));
+    } catch {
+      return;
+    }
+    return () => {
+      try {
+        observer.disconnect();
+      } catch {
+        // Ignore teardown failures.
+      }
+    };
   }, [unlocked]);
 
   const fromInitial = content.people.from.slice(0, 1);

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { content, type Memory } from '../data/content';
+import type { Memory } from '../data/content';
+import { PHOTO_FALLBACK_HOLD_MS, useResilientImage } from '../hooks/useResilientImage';
+import { resolvePhotoSrc } from '../lib/imagePreloader';
 import { EngravedPlate } from './plates/EngravedPlate';
 
 interface MemoryArtworkProps {
@@ -11,48 +12,68 @@ interface MemoryArtworkProps {
   className?: string;
 }
 
-export function getMemorySrc(memory: Memory): string {
-  if (memory.src) return memory.src;
-  if (!memory.file) return '';
-  return `${content.media.photosBase}${memory.file}`;
+interface MemoryArtworkFrameProps extends MemoryArtworkProps {
+  src: string;
 }
 
-/**
- * One frame for both real photos and engraved placeholder plates.
- * The plate is always painted underneath; a real photo fades over it on load.
- * If the image is absent or fails, the plate remains and carries the alt text.
- */
-export function MemoryArtwork({ memory, eager = false, decorative = false, className = '' }: MemoryArtworkProps) {
-  const src = getMemorySrc(memory);
-  const [failed, setFailed] = useState(!src);
-  const [loaded, setLoaded] = useState(false);
+export function getMemorySrc(memory: Memory): string {
+  return resolvePhotoSrc(memory);
+}
 
-  useEffect(() => {
-    setFailed(!src);
-    setLoaded(false);
-  }, [src, memory.id]);
+function MemoryArtworkFrame({ memory, src, eager = false, decorative = false, className = '' }: MemoryArtworkFrameProps) {
+  const { imgRef, frameRef, currentSrc, attempt, loaded, failed, onLoad, onError } = useResilientImage(
+    src,
+    PHOTO_FALLBACK_HOLD_MS,
+  );
 
   const a11yProps = decorative
     ? { 'aria-hidden': true as const }
     : { role: 'img' as const, 'aria-label': memory.alt };
 
   return (
-    <div className={`artwork ${loaded ? 'is-loaded' : ''} ${failed ? 'is-plate' : ''} ${className}`} style={{ aspectRatio: memory.aspect }} {...a11yProps}>
+    <div
+      ref={frameRef}
+      className={`artwork ${loaded ? 'is-loaded' : ''} ${failed ? 'is-plate' : ''} ${className}`}
+      style={{ aspectRatio: memory.aspect }}
+      {...a11yProps}
+    >
       <EngravedPlate memory={memory} />
-      {!failed && src ? (
+      {!failed && currentSrc ? (
         <img
+          key={attempt}
+          ref={imgRef}
           className="artwork__photo"
-          src={src}
+          src={currentSrc}
           alt=""
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={eager ? 'high' : 'auto'}
           draggable={false}
-          onLoad={() => setLoaded(true)}
-          onError={() => setFailed(true)}
+          onLoad={onLoad}
+          onError={onError}
         />
       ) : null}
       <span className="artwork__ticks" aria-hidden="true" />
     </div>
+  );
+}
+
+/**
+ * One frame for both real photos and engraved placeholder plates.
+ * The plate is always painted underneath; a real photo fades over it on load
+ * (after a 500ms minimum hold when the plate was actually visible).
+ * Cached and transiently failed photos are handled in useResilientImage.
+ */
+export function MemoryArtwork({ memory, eager = false, decorative = false, className = '' }: MemoryArtworkProps) {
+  const src = getMemorySrc(memory);
+  return (
+    <MemoryArtworkFrame
+      key={`${memory.id}:${src}`}
+      memory={memory}
+      src={src}
+      eager={eager}
+      decorative={decorative}
+      className={className}
+    />
   );
 }

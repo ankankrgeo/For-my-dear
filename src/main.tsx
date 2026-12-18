@@ -21,11 +21,15 @@ import './styles/voice.css';
 import './styles/letter.css';
 import './styles/footer.css';
 import './styles/tactile.css';
+import './styles/error-boundary.css';
 
 import App from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary scope="app">
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );

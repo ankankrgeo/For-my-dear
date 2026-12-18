@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import type { Memory } from '../data/content';
 import { useScrollReveal } from '../hooks/useScrollReveal';
+import { ErrorBoundary } from './ErrorBoundary';
 import { Hero } from './Hero';
 import { LetterSection } from './LetterSection';
 import { MemoriesSection } from './MemoriesSection';
@@ -25,7 +26,9 @@ export function ExperienceView({ featuredMemory, celebrating }: ExperienceViewPr
   return (
     <div className="experience" ref={rootRef}>
       <Hero featuredMemory={featuredMemory} celebrating={celebrating} />
-      <MemoriesSection />
+      <ErrorBoundary scope="memories">
+        <MemoriesSection />
+      </ErrorBoundary>
       <VoiceNotesSection />
       <LetterSection />
       <WishSection />

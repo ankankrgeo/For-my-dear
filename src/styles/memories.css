@@ -134,9 +134,10 @@
   overflow: visible;
 }
 
-/* Frame-hugging aura: explicit z-index 0 sibling inside the isolated frame
-   wrapper, expanded past the white plate and blurred so it blooms from all
-   four edges. Only opacity animates during scroll. */
+/* Frame-hugging aura: permanent z-index 0 layer inside the isolated photo-frame
+   wrapper, expanded past the white mat and blurred so it blooms from all four
+   edges. It is intentionally independent of .artwork / .is-loaded / .is-plate:
+   the mat (plate + real photo) sits above it at z-index 1, never replaces it. */
 .memory__aura {
   position: absolute;
   inset: -16px;
@@ -146,7 +147,7 @@
   pointer-events: none;
   background: linear-gradient(135deg, var(--amb-1, #572c28) 0%, var(--amb-2, #654327) 100%);
   filter: blur(34px) saturate(1.3);
-  opacity: 0.35;
+  opacity: 0.42;
   transition: opacity 700ms var(--ease-soft);
   transform: translateZ(0);
   will-change: opacity;
@@ -154,12 +155,12 @@
 
 .memory.is-active .memory__aura,
 .memory__media:focus-within .memory__aura {
-  opacity: 0.72;
+  opacity: 0.78;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .memory__media:hover .memory__aura {
-    opacity: 0.76;
+    opacity: 0.82;
   }
 }
 
@@ -186,6 +187,7 @@
 .memory__mat {
   position: relative;
   z-index: 1;
+  isolation: isolate;
   display: block;
   padding: clamp(0.5rem, 1.45vw, 0.78rem);
   border-radius: var(--radius-paper);
@@ -520,6 +522,8 @@
   display: block;
   overflow: visible;
   pointer-events: none;
+  /* The wrapper itself stays at full opacity; only its inner fallback/photo
+     layers crossfade so the aura never vanishes when the real print loads. */
   animation: lightbox-aura-in 520ms var(--ease-out) both;
 }
 
@@ -538,6 +542,7 @@
 }
 
 .lightbox__aura-fallback {
+  z-index: 0;
   background: linear-gradient(
     135deg,
     color-mix(in srgb, var(--amb-1, #572c28) 78%, var(--paper-50)) 0%,
@@ -552,6 +557,7 @@
 }
 
 .lightbox__aura-photo {
+  z-index: 1;
   object-fit: cover;
   object-position: 50% 50%;
   opacity: 0;
@@ -559,13 +565,15 @@
   will-change: opacity;
 }
 
-.lightbox__aura-photo.is-loaded {
+.lightbox__aura-photo.is-loaded,
+.lightbox__aura.is-photo .lightbox__aura-photo {
   opacity: 0.7;
 }
 
 .lightbox__mat {
   position: relative;
   z-index: 1;
+  isolation: isolate;
   width: 100%;
   padding: clamp(0.48rem, 1.8vw, 0.7rem);
   border-radius: var(--radius-paper);
