@@ -3,7 +3,7 @@
 Everything you need to turn this out-of-the-box keepsake into Rinky's real gift lives in two places:
 
 - `public/media/photos/` — real photos
-- `public/media/music/cornfield-chase.mp3` — active looping BGM
+- `public/media/music/cornfield-chase-master.mp3` — active looping BGM
 - `public/media/voicenotes/` — real voice recordings
 - `src/data/content.ts` — every word, date, caption, transcript, and letter paragraph
 
@@ -87,7 +87,7 @@ Controls on every card: play/pause, scrubbable waveform (drag, tap, or keyboard 
 
 ### Background music — `public/media/music/`
 
-The active loop is **`public/media/music/cornfield-chase.mp3`**. `content.media.bgmUrl` resolves it with `` `${import.meta.env.BASE_URL}media/music/cornfield-chase.mp3` ``, so it works at the domain root and under a configured Vite sub-path. To change the track, replace that file (URL-safe kebab-case name) and update `bgmUrl`, or point `bgmUrl` at another same-origin audio URL. Playback stays silent if `bgmUrl` is empty or the file is missing; there is no procedural synth fallback.
+The active loop is **`public/media/music/cornfield-chase-master.mp3`**. `content.media.bgmUrl` resolves it with `` `${import.meta.env.BASE_URL}media/music/cornfield-chase-master.mp3` ``, so it works at the domain root and under a configured Vite sub-path. To change the track, replace that file (URL-safe kebab-case name) and update `bgmUrl`, or point `bgmUrl` at another same-origin audio URL. Playback stays silent if `bgmUrl` is empty or the file is missing; there is no procedural synth fallback.
 
 Music starts only after the first tap/click/key gesture, loops continuously at a default level of `0.40`, fades in over ~2 s, fades out and pauses when the tab is hidden, and fades to `0` while a voice note plays before returning over ~1.2 s. The header music toggle persists in `localStorage`.
 

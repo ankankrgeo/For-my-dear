@@ -244,7 +244,7 @@ export const content: KeepsakeContent = {
   media: {
     photosBase: '/media/photos/',
     voicenotesBase: '/media/voicenotes/',
-    bgmUrl: `${import.meta.env.BASE_URL}media/music/cornfield-chase.mp3`,
+    bgmUrl: `${import.meta.env.BASE_URL}media/music/cornfield-chase-master.mp3`,
   },
   navigation: [
     { id: 'memories', label: 'Memories', hint: 'Six pieces of 2026' },

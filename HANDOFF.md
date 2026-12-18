@@ -9,7 +9,7 @@
 ## 2. Repo Map
 
 - `src/data/content.ts` — the single source for all copy, memories, voice-note metadata/transcripts, letter, wish wording, media paths, and `bgmUrl`.
-- `public/media/music/` — active BGM `cornfield-chase.mp3`; `public/media/photos/` — drop-in photos (currently `.gitkeep` only); `public/media/voicenotes/` — drop-in recordings.
+- `public/media/music/` — active BGM `cornfield-chase-master.mp3`; `public/media/photos/` — drop-in photos (currently `.gitkeep` only); `public/media/voicenotes/` — drop-in recordings.
 - `src/App.tsx`, `src/components/` — threshold/opened state, header, sections, lightbox, letter, wish, audio toggles; `src/components/plates/` holds authored SVG fallback art.
 - `src/audio/` — `soundEngine.ts` (UI SFX), `bgmEngine.ts` (file-only looping BGM player), `voiceEngine.ts` (voice-note player).
 - `src/hooks/` + `src/lib/` — countdown, modal, reduced motion, scroll reveal, sound wiring/ducking, storage keys, time/date helpers.
@@ -84,7 +84,7 @@ Fields: `titleLead`, `titleAccent`, `intro`, `prompt`, `label`, `placeholder`, `
 
 - Names/site/hero/threshold/footer/UI labels live in `content.people`, `content.site`, `content.hero`, `content.threshold`, `content.preview`, `content.sound`, `content.music`, `content.footer`, `content.ui` in the same file (see `MEDIA_GUIDE.md` for the field table).
 - Countdown target is `NEW_YEAR_TARGET` in `src/lib/time.ts` = `2027-01-01T00:00:00` in the visitor's local timezone. Plain URL is sealed until then; **`?preview=true`** opens the 2027 keepsake for testing. The header `Opened / Sealed` pill flips states and syncs the query param. Send Rinky the plain URL (no preview param).
-- Active BGM is `public/media/music/cornfield-chase.mp3` (2.3 MB), wired through `content.media.bgmUrl` set to `` `${import.meta.env.BASE_URL}media/music/cornfield-chase.mp3` ``. With Vite's default `base: '/'` that resolves to `/media/music/cornfield-chase.mp3`; it also resolves under a configured sub-path. To swap the track, replace that file (keep the URL-safe kebab-case name) or point `bgmUrl` at another same-origin URL. Empty or missing files stay silent; there is no procedural fallback.
+- Active BGM is `public/media/music/cornfield-chase-master.mp3` (2.7 MB), wired through `content.media.bgmUrl` set to `` `${import.meta.env.BASE_URL}media/music/cornfield-chase-master.mp3` ``. With Vite's default `base: '/'` that resolves to `/media/music/cornfield-chase-master.mp3`; it also resolves under a configured sub-path. To swap the track, replace that file (keep the URL-safe kebab-case name) or point `bgmUrl` at another same-origin URL. Empty or missing files stay silent; there is no procedural fallback.
 
 ## 4. Locked / Do-Not-Touch Systems
 
