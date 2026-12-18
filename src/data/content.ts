@@ -71,7 +71,7 @@ export interface KeepsakeContent {
   media: {
     photosBase: string;
     voicenotesBase: string;
-    /** Optional looping background track (.m4a/.mp3). Empty uses the built-in score. */
+    /** Bundled looping track; defaults to the Cornfield Chase MP3 via BASE_URL. */
     bgmUrl?: string;
   };
   navigation: NavItem[];
@@ -244,7 +244,7 @@ export const content: KeepsakeContent = {
   media: {
     photosBase: '/media/photos/',
     voicenotesBase: '/media/voicenotes/',
-    bgmUrl: '',
+    bgmUrl: `${import.meta.env.BASE_URL}media/music/cornfield-chase.mp3`,
   },
   navigation: [
     { id: 'memories', label: 'Memories', hint: 'Six pieces of 2026' },

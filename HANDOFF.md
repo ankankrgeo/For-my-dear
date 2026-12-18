@@ -9,9 +9,9 @@
 ## 2. Repo Map
 
 - `src/data/content.ts` — the single source for all copy, memories, voice-note metadata/transcripts, letter, wish wording, media paths, and `bgmUrl`.
-- `public/media/photos/` — drop-in photos (currently `.gitkeep` only); `public/media/voicenotes/` — drop-in recordings; create `public/media/music/` only if using `bgmUrl`.
+- `public/media/music/` — active BGM `cornfield-chase.mp3`; `public/media/photos/` — drop-in photos (currently `.gitkeep` only); `public/media/voicenotes/` — drop-in recordings.
 - `src/App.tsx`, `src/components/` — threshold/opened state, header, sections, lightbox, letter, wish, audio toggles; `src/components/plates/` holds authored SVG fallback art.
-- `src/audio/` — `soundEngine.ts` (UI SFX), `bgmEngine.ts` (procedural score/file override), `voiceEngine.ts` (voice-note player).
+- `src/audio/` — `soundEngine.ts` (UI SFX), `bgmEngine.ts` (file-only looping BGM player), `voiceEngine.ts` (voice-note player).
 - `src/hooks/` + `src/lib/` — countdown, modal, reduced motion, scroll reveal, sound wiring/ducking, storage keys, time/date helpers.
 - `src/styles/` — self-hosted-font styling and tokens: `tokens.css`, `base.css`, `header.css`, `hero.css`, `plates.css`, `memories.css`, `voice.css`, `letter.css`, `footer.css`, `atmosphere.css`, `tactile.css`.
 - `tests/` — six real Playwright specs (a11y/axe, ergonomics, memories, threshold, voice, letter/wish); `playwright.config.ts`, `package.json`, `vite.config.ts`, `tsconfig.json`.
@@ -84,7 +84,7 @@ Fields: `titleLead`, `titleAccent`, `intro`, `prompt`, `label`, `placeholder`, `
 
 - Names/site/hero/threshold/footer/UI labels live in `content.people`, `content.site`, `content.hero`, `content.threshold`, `content.preview`, `content.sound`, `content.music`, `content.footer`, `content.ui` in the same file (see `MEDIA_GUIDE.md` for the field table).
 - Countdown target is `NEW_YEAR_TARGET` in `src/lib/time.ts` = `2027-01-01T00:00:00` in the visitor's local timezone. Plain URL is sealed until then; **`?preview=true`** opens the 2027 keepsake for testing. The header `Opened / Sealed` pill flips states and syncs the query param. Send Rinky the plain URL (no preview param).
-- Optional BGM override: `content.media.bgmUrl` is `''` by default and plays the built-in procedural score. To use a custom loop, put an `.m4a`/`.mp3` in `public/media/music/` (create the folder) and set `bgmUrl: '/media/music/your-track.mp3'`. It loops through the same music toggle, mute, visibility, and voice-ducking fades; if loading fails, the procedural score takes over. Leave empty unless a custom track is ready.
+- Active BGM is `public/media/music/cornfield-chase.mp3` (2.3 MB), wired through `content.media.bgmUrl` set to `` `${import.meta.env.BASE_URL}media/music/cornfield-chase.mp3` ``. With Vite's default `base: '/'` that resolves to `/media/music/cornfield-chase.mp3`; it also resolves under a configured sub-path. To swap the track, replace that file (keep the URL-safe kebab-case name) or point `bgmUrl` at another same-origin URL. Empty or missing files stay silent; there is no procedural fallback.
 
 ## 4. Locked / Do-Not-Touch Systems
 
@@ -92,7 +92,7 @@ Do **not** refactor or edit these during personalization unless explicitly asked
 
 - **Visual design/layout:** `src/styles/*`, `src/components/*` (including `src/components/plates/*`, `TouchEffects.tsx`), `src/App.tsx`, `src/main.tsx`; specs in `DESIGN.md`, `PRODUCT.md`, `.impeccable/config.json`, `.impeccable/surfaces/home.md`. The visual system is finished and verified.
 - **SFX engine:** `src/audio/soundEngine.ts` — tuned click-free envelopes (≥10 ms attack, 18 ms linear landing, stop +30 ms), `latencyHint: 'balanced'`, SFX level `0.78`, master `0.82`, limiter `(-8 dB, knee 12, ratio 4, attack 5 ms, release 150 ms)`, 40/45 ms tap/touch/detent debounce, 6-voice cap.
-- **BGM engine:** `src/audio/bgmEngine.ts` — 90 BPM 3/4, 32-bar A-minor/C-major procedural score (Interstellar / "Cornfield Chase"-inspired: felt-piano E5 pedal ostinato, persistent gliding sine/triangle pad + triangle bass, cosmic bell counter-melody), 40 ms timer / 150 ms lookahead scheduler, max 2 oscillators per one-shot with 0.7 s tails, shared ~750 Hz pad LP + 40 Hz HPF + 0.31 s/0.46 s 1400 Hz-filtered dual-tap stereo delay (feedback 0.26/0.23, wet 0.20), 2 s gesture fade-in, hidden-tab pause, optional `bgmUrl` handoff; crackle-fixed and CPU-trimmed.
+- **BGM engine:** `src/audio/bgmEngine.ts` — lean file-only looping MP3 player (procedural synth removed). `HTMLAudioElement` (`loop`, `preload='auto'`, `playsinline`) routes through `MediaElementAudioSourceNode -> GainNode (0.40 max) -> shared music input/master limiter`; if Web Audio routing is unavailable or restricted, playback falls back to direct `audio.volume` with the same fades. First gesture fades in over ~2 s, visibility hide/mute fade out over 0.32 s then pause after 430 ms, voice-note ducking fades to 0 over 0.35 s and returns over ~1.2 s, mute persists via `localStorage`, and `bgmUrl` remains the single track override.
 - **Voice engine + auto-ducking:** `src/audio/voiceEngine.ts`, `src/hooks/useSoundEngine.ts`, `src/components/VoiceCard.tsx`, `WaveformScrubber.tsx`, `SoundToggle.tsx`, `MusicToggle.tsx`. Voice-note playback ducks UI SFX to 0 (~35 ms) and BGM to 0 (350 ms), returning BGM over ~1.2 s; toggles persist in `localStorage`. Do not alter.
 - **Touch FX canvas:** `src/components/TouchEffects.tsx` + `src/styles/tactile.css` — fixed DPR canvas, ripples, stardust, throttled glide motes, 380 ms hold bloom, surface sheen/press motion, passive listeners, reduced-motion fallback, zero idle rAF. Do not alter.
 - **Tests/config:** `tests/*`, `playwright.config.ts`, `vite.config.ts`, `tsconfig.json`, `package.json`, `.github/workflows/deploy.yml`. Keep tests; don't commit `.impeccable/review/` or `test-results/` (ignored QA scratch).
