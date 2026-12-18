@@ -21,6 +21,7 @@ import './styles/voice.css';
 import './styles/letter.css';
 import './styles/footer.css';
 import './styles/tactile.css';
+import './styles/intro.css';
 import './styles/midnight.css';
 import './styles/error-boundary.css';
 

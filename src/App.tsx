@@ -5,10 +5,12 @@ import { ExperienceView } from './components/ExperienceView';
 import { Footer } from './components/Footer';
 import { MidnightReveal } from './components/MidnightReveal';
 import { SiteHeader } from './components/SiteHeader';
+import { SiteIntro, type SiteIntroPhase } from './components/SiteIntro';
 import { ThresholdView } from './components/ThresholdView';
 import { TouchEffects } from './components/TouchEffects';
 import { content } from './data/content';
 import { useCountdown } from './hooks/useCountdown';
+import { useReducedMotion } from './hooks/useReducedMotion';
 import { useSoundscape } from './hooks/useSoundEngine';
 import { preloadMemoryImages } from './lib/imagePreloader';
 import { readMidnightSeen, writeMidnightSeen } from './lib/storage';
@@ -54,6 +56,53 @@ function readBootState(): BootState {
   };
 }
 
+/** `?intro=false`, `?intro=0`, `?no-intro=1`, `?no-intro=true` bypass the opening. */
+function readIntroBypassParam(): boolean {
+  try {
+    if (typeof window === 'undefined') return true;
+    const params = new URLSearchParams(window.location.search);
+    const intro = params.get('intro');
+    const noIntro = params.get('no-intro');
+    return intro === 'false' || intro === '0' || noIntro === '1' || noIntro === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function isBackForwardNavigation(): boolean {
+  try {
+    if (typeof performance === 'undefined') return false;
+    const entries =
+      typeof performance.getEntriesByType === 'function'
+        ? performance.getEntriesByType('navigation')
+        : [];
+    const nav = entries[0] as PerformanceNavigationTiming | undefined;
+    if (nav && nav.type === 'back_forward') return true;
+    const legacy = (performance as Performance & { navigation?: { type?: number } }).navigation;
+    return legacy?.type === 2;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Opening rules: plays on fresh plain/?preview=true loads, suppresses itself
+ * whenever the post-midnight MidnightReveal is about to auto-run, and steps
+ * aside for mid-page reload restores, back/forward navigation, or query bypass.
+ */
+function shouldPlaySiteIntro(suppressForMidnightReveal: boolean): boolean {
+  if (typeof window === 'undefined') return false;
+  if (suppressForMidnightReveal) return false;
+  if (readIntroBypassParam()) return false;
+  if (isBackForwardNavigation()) return false;
+  try {
+    if (window.scrollY > 120) return false;
+  } catch {
+    return false;
+  }
+  return true;
+}
+
 export default function App() {
   const [boot] = useState<BootState>(readBootState);
   // forced === null follows the local clock; preview links/toggles override it.
@@ -70,6 +119,16 @@ export default function App() {
   // silently behind closed curtains, then lift as the panels part.
   const [revealSealed, setRevealSealed] = useState<boolean>(() => boot.unseenAfterMidnight);
   const revealCrashGuard = useRef<number | null>(null);
+
+  // Opening overture: superseded by the post-midnight reveal, bypassed on
+  // mid-page/back-forward loads, and never replayed by the Sealed/Opened pill.
+  const reducedMotion = useReducedMotion();
+  const [introPhase, setIntroPhase] = useState<SiteIntroPhase>(() =>
+    shouldPlaySiteIntro(boot.unseenAfterMidnight) ? 'active' : 'done',
+  );
+  const [introSkipping, setIntroSkipping] = useState(false);
+  const introActive = introPhase !== 'done';
+  const introAttrPhase: SiteIntroPhase = reducedMotion ? 'done' : introPhase;
 
   const keepSealed = reveal && revealSealed;
   const keepUnlocked = unlocked && !keepSealed;
@@ -158,6 +217,45 @@ export default function App() {
     }
   }, [clearRevealArm]);
 
+  const handleIntroReveal = useCallback((quick = false) => {
+    setIntroSkipping(quick);
+    setIntroPhase('revealing');
+  }, []);
+
+  const handleIntroDone = useCallback(() => {
+    setIntroPhase('done');
+    setIntroSkipping(false);
+  }, []);
+
+  // A live midnight crossing mid-opening yields immediately to MidnightReveal.
+  useLayoutEffect(() => {
+    if (reveal && introPhase !== 'done') {
+      setIntroPhase('done');
+      setIntroSkipping(false);
+    }
+  }, [reveal, introPhase]);
+
+  // Mid-page scroll restoration guard while the opening veil is still active.
+  useLayoutEffect(() => {
+    if (introPhase !== 'active' || typeof window === 'undefined') return;
+    if (window.scrollY > 120) {
+      setIntroPhase('done');
+      setIntroSkipping(false);
+    }
+  }, [introPhase]);
+
+  useEffect(() => {
+    if (introPhase !== 'active' || typeof window === 'undefined') return;
+    const onScroll = () => {
+      if (window.scrollY > 120) {
+        setIntroPhase('done');
+        setIntroSkipping(false);
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [introPhase]);
+
   // Safety net: if the reveal overlay ever throws out of the error boundary,
   // the hero must still surface instead of staying hidden behind the veil state.
   useEffect(() => {
@@ -177,10 +275,14 @@ export default function App() {
   const remainingMs = arrived ? 0 : countdown.remainingMs;
 
   return (
-    <div className="app" id="top">
+    <div
+      className={`app${introSkipping ? ' intro-skipping' : ''}`}
+      id="top"
+      data-intro-phase={introAttrPhase}
+    >
       <AtmosphereCanvas />
 
-      <div id="site-shell" className="site-shell" inert={reveal ? true : undefined}>
+      <div id="site-shell" className="site-shell" inert={reveal || introActive ? true : undefined}>
         <a className="skip-link" href="#main-content">
           {content.ui.skipToContent}
         </a>
@@ -202,6 +304,14 @@ export default function App() {
 
         {keepUnlocked ? <Footer unlocked onTogglePreview={handleTogglePreview} /> : null}
       </div>
+
+      {introActive ? (
+        <SiteIntro
+          mode={keepUnlocked ? 'opened' : 'sealed'}
+          onReveal={handleIntroReveal}
+          onDone={handleIntroDone}
+        />
+      ) : null}
 
       {reveal ? (
         <MidnightReveal onSeal={handleRevealSeal} onLift={handleRevealLift} onDone={handleRevealDone} />
