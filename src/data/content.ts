@@ -258,11 +258,11 @@ export const content: KeepsakeContent = {
     titleLines: ['Happy', 'New Year,'],
     titleEmphasis: 'Rinky.',
     lede: 'A small archive of our ordinary magic: the long way home, the conversations that outlasted the chai, and every quiet evening that made 2026 feel like ours.',
-    cta: 'Begin with the last chai',
+    cta: 'Begin with Only me and you',
     ctaHint: 'Scroll to the 2026 memories',
     dateStamp: '01 · 01 · 2027',
     placeStamp: 'Midnight, wherever you are',
-    plateNote: 'the last chai of 2026. remember?',
+    plateNote: 'Us... in a year full of joy and memories.',
     thresholdLede:
       'I made you a small keepsake of 2026. It unseals at midnight, your time — but one memory is already peeking out.',
     thresholdCtaHint: 'The memories, voice notes and letter are under the seal.',
