@@ -2,9 +2,8 @@ import { content } from '../data/content';
 import { readMusicMuted, writeMusicMuted } from '../lib/storage';
 import { soundEngine } from './soundEngine';
 
-const BGM_LEVEL = 0.84;
+const BGM_LEVEL = 0.68;
 const MIN_GAIN = 0.0001;
-const RELEASE_TAIL = 0.02;
 
 /** 3/4 at 90 BPM: 2s bars, 64s across the 32-bar arc. */
 const BPM = 90;
@@ -12,26 +11,42 @@ const BEAT = 60 / BPM;
 const EIGHTH = BEAT / 2;
 const BAR = BEAT * 3;
 
-const LOOKAHEAD_SECONDS = 0.1;
-const SCHEDULER_INTERVAL_MS = 25;
+const LOOKAHEAD_SECONDS = 0.15;
+const SCHEDULER_INTERVAL_MS = 40;
 const FORCE_STOP_DELAY_MS = 430;
 
 const OSTINATO_PEDAL_MIDI = 76; // E5 — rings through every chord in the arc.
-const PIANO_VOICE_PEAK = 0.072;
-const BELL_VOICE_PEAK = 0.06;
-const PAD_VOICE_PEAK = 0.024;
-const BASS_VOICE_PEAK = 0.082;
+const OSTINATO_PEAK = 0.052;
+const BELL_PEAK = 0.036;
+const PAD_VOICE_PEAK = 0.023;
+const BASS_GAIN_MAX = 0.062;
 
 const PIANO_TONE_HZ = 1900;
-const PAD_BASE_HZ = 680;
-const PAD_BLOOM_HZ = 790;
-const PAD_MIN_HZ = 640;
+const PAD_TONE_HZ = 750;
+const PAD_MIN_HZ = 700;
 const PAD_MAX_HZ = 800;
-const BASS_TONE_HZ = 340;
+const BASS_TONE_HZ = 320;
+const RUMBLE_FILTER_HZ = 40;
+const RUMBLE_FILTER_Q = 0.7;
 
-const AMBIENCE_SEND = 0.25;
-const HALL_SECONDS = 1.8;
-const HALL_LOWPASS_HZ = 2300;
+const DELAY_LEFT_SECONDS = 0.31;
+const DELAY_RIGHT_SECONDS = 0.46;
+const DELAY_TONE_HZ = 1400;
+const DELAY_SEND_GAIN = 0.2;
+const FEEDBACK_LEFT = 0.26;
+const FEEDBACK_RIGHT = 0.23;
+const DELAY_RETURN_GAIN = 0.85;
+
+const NOTE_ATTACK_SECONDS = 0.015;
+const NOTE_TAIL_LANDING_SECONDS = 0.02;
+const NOTE_STOP_PAD_SECONDS = 0.04;
+const NOTE_MAX_TAIL_SECONDS = 0.7;
+
+const PAD_FREQ_GLIDE_SECONDS = 0.08;
+const BASS_FREQ_GLIDE_SECONDS = 0.08;
+const PAD_GAIN_GLIDE_SECONDS = 0.55;
+const BASS_GAIN_GLIDE_SECONDS = 0.45;
+const PAD_CUTOFF_GLIDE_SECONDS = 0.5;
 
 type FadeInKind = 'gesture' | 'restore' | 'show' | 'unmute';
 type FadeOutKind = 'duck' | 'mute' | 'hide';
@@ -39,8 +54,8 @@ type FadeOutKind = 'duck' | 'mute' | 'hide';
 type ChordKey = 'fmaj7' | 'g6' | 'am9' | 'em7g' | 'g' | 'em7' | 'am' | 'dm9' | 'e7sus4';
 
 interface ChordDef {
-  /** Warm organ/string pad voices in MIDI note numbers, low to high. */
-  pad: number[];
+  /** Four-voice warm pad (persistent sine/triangle oscillators glide to these). */
+  pad: [number, number, number, number];
   /** Soft bass root. */
   bass: number;
   /** Three lower ostinato tones for one bar, alternating with the E5 pedal. */
@@ -50,13 +65,13 @@ interface ChordDef {
 const CHORDS: Record<ChordKey, ChordDef> = {
   fmaj7: { pad: [53, 57, 60, 64], bass: 41, ostinato: [69, 71, 72] }, // Fmaj7 / A4 B4 C5
   g6: { pad: [55, 59, 62, 64], bass: 43, ostinato: [74, 72, 71] }, // G6 / D5 C5 B4
-  am9: { pad: [57, 60, 64, 67, 71], bass: 45, ostinato: [69, 71, 72] }, // Am9 / A4 B4 C5
+  am9: { pad: [57, 60, 67, 71], bass: 45, ostinato: [69, 71, 72] }, // Am9 (A C G B over A; E5 pedal) / A4 B4 C5
   em7g: { pad: [55, 59, 62, 64], bass: 43, ostinato: [74, 72, 71] }, // Em7/G / D5 C5 B4
   g: { pad: [55, 59, 62, 67], bass: 43, ostinato: [74, 72, 71] }, // G / D5 C5 B4
   em7: { pad: [52, 55, 59, 62], bass: 40, ostinato: [67, 71, 74] }, // Em7 / G4 B4 D5
   am: { pad: [57, 60, 64, 69], bass: 45, ostinato: [72, 71, 69] }, // Am / C5 B4 A4
-  dm9: { pad: [50, 53, 57, 60, 64], bass: 38, ostinato: [69, 72, 74] }, // Dm9 / A4 C5 D5
-  e7sus4: { pad: [52, 57, 59, 62, 64], bass: 40, ostinato: [71, 74, 71] }, // E7sus4 / B4 D5 B4
+  dm9: { pad: [53, 57, 60, 64], bass: 38, ostinato: [69, 72, 74] }, // Dm9 (D bass + F A C E) / A4 C5 D5
+  e7sus4: { pad: [52, 57, 59, 62], bass: 40, ostinato: [71, 74, 71] }, // E7sus4 / B4 D5 B4
 };
 
 /**
@@ -77,53 +92,55 @@ const BAR_PROGRESSION: ChordKey[] = [
 const BAR_COUNT = BAR_PROGRESSION.length;
 const LOOP_SECONDS = BAR * BAR_COUNT;
 
+const PAD_DETUNES = [-4, 4, 3.5, -3.5];
+const PAD_WEIGHTS = [1, 0.94, 0.98, 0.9];
+
 interface MelodyNote {
   beat: number;
   midi: number;
   velocity: number;
-  decay: number;
 }
 
 /** Sparse high-register bell/piano counter-melody, keyed by 0-based bar index. */
 const BELL_PHRASE: Record<number, MelodyNote[]> = {
   16: [ // bar 17 — Am9
-    { beat: 0, midi: 88, velocity: 0.78, decay: 2.8 }, // E6
-    { beat: 2, midi: 84, velocity: 0.64, decay: 2.4 }, // C6
+    { beat: 0, midi: 88, velocity: 0.78 }, // E6
+    { beat: 2, midi: 84, velocity: 0.64 }, // C6
   ],
   17: [ // bar 18 — Fmaj7
-    { beat: 0.5, midi: 81, velocity: 0.66, decay: 2.5 }, // A5
-    { beat: 2, midi: 88, velocity: 0.72, decay: 2.8 }, // E6
+    { beat: 0.5, midi: 81, velocity: 0.66 }, // A5
+    { beat: 2, midi: 88, velocity: 0.72 }, // E6
   ],
   18: [ // bar 19 — G6
-    { beat: 0, midi: 86, velocity: 0.74, decay: 2.6 }, // D6
-    { beat: 2.5, midi: 83, velocity: 0.6, decay: 2.5 }, // B5
+    { beat: 0, midi: 86, velocity: 0.74 }, // D6
+    { beat: 2.5, midi: 83, velocity: 0.6 }, // B5
   ],
   19: [ // bar 20 — Em7/G
-    { beat: 0, midi: 83, velocity: 0.68, decay: 2.5 }, // B5
-    { beat: 2, midi: 86, velocity: 0.68, decay: 2.6 }, // D6
+    { beat: 0, midi: 83, velocity: 0.68 }, // B5
+    { beat: 2, midi: 86, velocity: 0.68 }, // D6
   ],
   20: [ // bar 21 — Fmaj7
-    { beat: 0, midi: 88, velocity: 0.76, decay: 2.9 }, // E6
-    { beat: 2.5, midi: 84, velocity: 0.62, decay: 2.5 }, // C6
+    { beat: 0, midi: 88, velocity: 0.76 }, // E6
+    { beat: 2.5, midi: 84, velocity: 0.62 }, // C6
   ],
   21: [ // bar 22 — G
-    { beat: 0, midi: 86, velocity: 0.7, decay: 2.6 }, // D6
-    { beat: 1.5, midi: 83, velocity: 0.58, decay: 2.4 }, // B5
+    { beat: 0, midi: 86, velocity: 0.7 }, // D6
+    { beat: 1.5, midi: 83, velocity: 0.58 }, // B5
   ],
   22: [ // bar 23 — Dm9
-    { beat: 0, midi: 81, velocity: 0.64, decay: 2.5 }, // A5
-    { beat: 1.5, midi: 84, velocity: 0.64, decay: 2.5 }, // C6
-    { beat: 2.5, midi: 88, velocity: 0.68, decay: 2.8 }, // E6
+    { beat: 0, midi: 81, velocity: 0.64 }, // A5
+    { beat: 1.5, midi: 84, velocity: 0.64 }, // C6
+    { beat: 2.5, midi: 88, velocity: 0.68 }, // E6
   ],
   23: [ // bar 24 — E7sus4
-    { beat: 0.5, midi: 86, velocity: 0.68, decay: 3.0 }, // D6
-    { beat: 2, midi: 83, velocity: 0.58, decay: 2.8 }, // B5
+    { beat: 0.5, midi: 86, velocity: 0.68 }, // D6
+    { beat: 2, midi: 83, velocity: 0.58 }, // B5
   ],
   24: [ // bar 25 — Am, first soft exhale echo
-    { beat: 0, midi: 88, velocity: 0.74, decay: 2.8 }, // E6
+    { beat: 0, midi: 88, velocity: 0.74 }, // E6
   ],
   25: [ // bar 26 — Fmaj7, final distant shimmer
-    { beat: 1, midi: 84, velocity: 0.66, decay: 2.6 }, // C6
+    { beat: 1, midi: 84, velocity: 0.66 }, // C6
   ],
 };
 
@@ -148,7 +165,12 @@ type LoopEvent =
       timbre: 'felt' | 'bell';
     }
   | { kind: 'pad'; offset: number; chordKey: ChordKey; level: number; cutoff: number }
-  | { kind: 'bass'; offset: number; midi: number; level: number; decay: number };
+  | { kind: 'bass'; offset: number; midi: number; level: number };
+
+interface PersistentVoice {
+  osc: OscillatorNode;
+  gain: GainNode;
+}
 
 function midiToHz(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
@@ -176,7 +198,7 @@ function arcForBar(barIdx: number): ArcState {
       section: 'intimate',
       ostinatoLevel: 0.84,
       padLevel: 0,
-      padCutoff: PAD_BASE_HZ,
+      padCutoff: PAD_TONE_HZ,
       bassLevel: 0,
       bellLevel: 0,
     };
@@ -188,7 +210,7 @@ function arcForBar(barIdx: number): ArcState {
       section: 'rising',
       ostinatoLevel: 0.9 + t * 0.08,
       padLevel: 0.42 + t * 0.42,
-      padCutoff: PAD_BASE_HZ + t * 36,
+      padCutoff: 736 + t * 18,
       bassLevel: 0.46 + t * 0.38,
       bellLevel: 0,
     };
@@ -200,7 +222,7 @@ function arcForBar(barIdx: number): ArcState {
       section: 'bloom',
       ostinatoLevel: 0.98 + t * 0.04,
       padLevel: 0.9 + t * 0.1,
-      padCutoff: PAD_BLOOM_HZ - 40 + t * 40,
+      padCutoff: 752 + t * 38,
       bassLevel: 0.86 + t * 0.06,
       bellLevel: 1,
     };
@@ -211,7 +233,7 @@ function arcForBar(barIdx: number): ArcState {
       section: 'exhale',
       ostinatoLevel: 0.8,
       padLevel: 0,
-      padCutoff: PAD_BASE_HZ,
+      padCutoff: PAD_TONE_HZ,
       bassLevel: 0,
       bellLevel: 0,
     };
@@ -234,11 +256,12 @@ function supportsPanner(ctx: AudioContext): boolean {
 
 /**
  * 3/4 midnight score or an optional looping file.
- * 32-bar A-minor / C-major arc: felt-piano E5 pedal ostinato, warm organ/string
- * pad, deep bass pulse, and a sparse cosmic bell counter-melody. Everything
- * shares one filter per voice family plus a single pre-generated convolution
- * hall and feeds the app's master limiter. Notes are dispatched by a 25ms
- * lookahead scheduler with a 100ms horizon so UI work never lands on the clock.
+ * 32-bar A-minor / C-major arc: felt-piano E5 pedal ostinato, warm gliding
+ * sine/triangle pad + bass, and a sparse cosmic bell counter-melody. One-shots
+ * are capped at two oscillators and 0.7s tails; pad/bass are persistent voices.
+ * A shared 40Hz high-pass and dual-tap 1400Hz-filtered stereo delay keep the
+ * mix clean on mobile before the app's master limiter. Notes are dispatched
+ * with a 150ms lookahead on a 40ms timer.
  */
 export class BgmEngine {
   private ctx: AudioContext | null = null;
@@ -247,10 +270,11 @@ export class BgmEngine {
   private bgmGain: GainNode | null = null;
   private fileGain: GainNode | null = null;
   private pianoBus: GainNode | null = null;
-  private padLeftBus: GainNode | null = null;
-  private padRightBus: GainNode | null = null;
-  private bassBus: GainNode | null = null;
   private padFilter: BiquadFilterNode | null = null;
+  private bassBus: GainNode | null = null;
+
+  private padVoices: PersistentVoice[] = [];
+  private bassVoice: PersistentVoice | null = null;
 
   private started = false;
   private hidden = typeof document !== 'undefined' ? document.hidden : false;
@@ -378,10 +402,10 @@ export class BgmEngine {
 
   /**
    * Single shared graph:
-   * piano -> piano filter (1.9kHz) -\
-   * pad   -> pad filter (0.68-0.8kHz) -> bgmBus -> bgmGain -> shared limiter
-   * bass  -> bass filter (340Hz) -----/
-   * piano + pad filters -> shared convolution hall (25% send) -> bgmGain
+   * piano -> 1.9kHz LP -\
+   * pad   -> 750Hz LP --+-> bgmBus -> 40Hz HPF -> bgmGain (0.68) -> limiter
+   * bass  -> 320Hz LP --/
+   * piano + pad -> dual-tap 0.31s/0.46s LP-1400Hz delay (wet 0.20) -> bgmBus
    */
   private ensureGraph(): boolean {
     const sharedCtx = soundEngine.getContext();
@@ -389,6 +413,7 @@ export class BgmEngine {
     if (!sharedCtx || !destination) return false;
     if (this.graphReady && this.ctx === sharedCtx && this.bgmGain) return true;
 
+    this.teardownPersistentVoices();
     this.stopPlayback();
     this.teardownFile();
 
@@ -409,28 +434,10 @@ export class BgmEngine {
       pianoBus.connect(pianoFilter);
       pianoFilter.connect(bgmBus);
 
-      const padSum = ctx.createGain();
-      padSum.gain.value = 1;
-      const padLeftBus = ctx.createGain();
-      const padRightBus = ctx.createGain();
-      if (supportsPanner(ctx)) {
-        const panL = ctx.createStereoPanner();
-        panL.pan.value = -0.26;
-        const panR = ctx.createStereoPanner();
-        panR.pan.value = 0.26;
-        padLeftBus.connect(panL);
-        panL.connect(padSum);
-        padRightBus.connect(panR);
-        panR.connect(padSum);
-      } else {
-        padLeftBus.connect(padSum);
-        padRightBus.connect(padSum);
-      }
       const padFilter = ctx.createBiquadFilter();
       padFilter.type = 'lowpass';
-      padFilter.frequency.value = PAD_BASE_HZ;
-      padFilter.Q.value = 0.35;
-      padSum.connect(padFilter);
+      padFilter.frequency.value = PAD_TONE_HZ;
+      padFilter.Q.value = 0.4;
       padFilter.connect(bgmBus);
 
       const bassBus = ctx.createGain();
@@ -442,21 +449,69 @@ export class BgmEngine {
       bassBus.connect(bassFilter);
       bassFilter.connect(bgmBus);
 
-      // One shared hall reverb built from a pre-generated, low-passed stereo IR.
-      const ambienceSend = ctx.createGain();
-      ambienceSend.gain.value = AMBIENCE_SEND;
-      pianoFilter.connect(ambienceSend);
-      padFilter.connect(ambienceSend);
-      const convolver = ctx.createConvolver();
-      convolver.normalize = true;
-      convolver.buffer = this.createHallImpulse(ctx);
-      ambienceSend.connect(convolver);
-      const ambienceReturn = ctx.createGain();
-      ambienceReturn.gain.value = 1;
-      convolver.connect(ambienceReturn);
-      ambienceReturn.connect(bgmGain);
+      // Shared dual-tap stereo delay: 0.31s left, 0.46s right, LP 1400Hz,
+      // feedback strictly below 0.28, wet send 0.20.
+      const delaySend = ctx.createGain();
+      delaySend.gain.value = DELAY_SEND_GAIN;
+      pianoFilter.connect(delaySend);
+      padFilter.connect(delaySend);
 
-      bgmBus.connect(bgmGain);
+      const delayL = ctx.createDelay(1);
+      delayL.delayTime.value = DELAY_LEFT_SECONDS;
+      const delayR = ctx.createDelay(1);
+      delayR.delayTime.value = DELAY_RIGHT_SECONDS;
+
+      const delayFilterL = ctx.createBiquadFilter();
+      delayFilterL.type = 'lowpass';
+      delayFilterL.frequency.value = DELAY_TONE_HZ;
+      delayFilterL.Q.value = 0.4;
+      const delayFilterR = ctx.createBiquadFilter();
+      delayFilterR.type = 'lowpass';
+      delayFilterR.frequency.value = DELAY_TONE_HZ;
+      delayFilterR.Q.value = 0.4;
+
+      const feedbackL = ctx.createGain();
+      feedbackL.gain.value = FEEDBACK_LEFT;
+      const feedbackR = ctx.createGain();
+      feedbackR.gain.value = FEEDBACK_RIGHT;
+
+      const returnL = ctx.createGain();
+      returnL.gain.value = DELAY_RETURN_GAIN;
+      const returnR = ctx.createGain();
+      returnR.gain.value = DELAY_RETURN_GAIN;
+
+      delaySend.connect(delayL);
+      delayL.connect(delayFilterL);
+      delayFilterL.connect(feedbackL);
+      feedbackL.connect(delayL);
+      delayFilterL.connect(returnL);
+
+      delaySend.connect(delayR);
+      delayR.connect(delayFilterR);
+      delayFilterR.connect(feedbackR);
+      feedbackR.connect(delayR);
+      delayFilterR.connect(returnR);
+
+      const connectReturn = (node: AudioNode, pan: number) => {
+        if (!supportsPanner(ctx)) {
+          node.connect(bgmBus);
+          return;
+        }
+        const panner = ctx.createStereoPanner();
+        panner.pan.value = pan;
+        node.connect(panner);
+        panner.connect(bgmBus);
+      };
+      connectReturn(returnL, -0.62);
+      connectReturn(returnR, 0.62);
+
+      // Shared 40Hz high-pass before the BGM level gain and shared limiter.
+      const rumbleFilter = ctx.createBiquadFilter();
+      rumbleFilter.type = 'highpass';
+      rumbleFilter.frequency.value = RUMBLE_FILTER_HZ;
+      rumbleFilter.Q.value = RUMBLE_FILTER_Q;
+      bgmBus.connect(rumbleFilter);
+      rumbleFilter.connect(bgmGain);
 
       const fileGain = ctx.createGain();
       fileGain.gain.value = 0.9;
@@ -467,10 +522,8 @@ export class BgmEngine {
       this.bgmGain = bgmGain;
       this.fileGain = fileGain;
       this.pianoBus = pianoBus;
-      this.padLeftBus = padLeftBus;
-      this.padRightBus = padRightBus;
-      this.bassBus = bassBus;
       this.padFilter = padFilter;
+      this.bassBus = bassBus;
       this.graphReady = true;
       return true;
     } catch {
@@ -478,35 +531,11 @@ export class BgmEngine {
       this.bgmGain = null;
       this.fileGain = null;
       this.pianoBus = null;
-      this.padLeftBus = null;
-      this.padRightBus = null;
-      this.bassBus = null;
       this.padFilter = null;
+      this.bassBus = null;
       this.graphReady = false;
       return false;
     }
-  }
-
-  private createHallImpulse(ctx: AudioContext): AudioBuffer {
-    const rate = Math.max(1, ctx.sampleRate);
-    const length = Math.max(1, Math.floor(rate * HALL_SECONDS));
-    const impulse = ctx.createBuffer(2, length, rate);
-    const lowpassCoeff = 1 - Math.exp((-2 * Math.PI * HALL_LOWPASS_HZ) / rate);
-
-    for (let channel = 0; channel < 2; channel += 1) {
-      const data = impulse.getChannelData(channel);
-      let smooth = 0;
-      for (let i = 0; i < length; i += 1) {
-        const t = i / rate;
-        const white = Math.random() * 2 - 1;
-        smooth += lowpassCoeff * (white - smooth);
-        const decay = Math.exp((-6.2 * t) / HALL_SECONDS);
-        const fadeIn = Math.min(1, t / 0.016);
-        const fadeOut = Math.max(0, Math.min(1, (HALL_SECONDS - t) / 0.09));
-        data[i] = smooth * decay * fadeIn * fadeOut;
-      }
-    }
-    return impulse;
   }
 
   /* ------------------------------- fades --------------------------------- */
@@ -610,7 +639,9 @@ export class BgmEngine {
 
   private startProcedural(): void {
     const ctx = this.ctx;
-    if (!ctx || !this.pianoBus || !this.padLeftBus || !this.bassBus || !this.padFilter) return;
+    if (!ctx || !this.pianoBus || !this.padFilter || !this.bassBus) return;
+    if (!this.ensurePersistentVoices(ctx)) return;
+
     this.stopScheduler();
     this.playing = true;
     this.loopStartTime = ctx.currentTime + 0.14;
@@ -619,7 +650,8 @@ export class BgmEngine {
 
     const now = ctx.currentTime;
     this.padFilter.frequency.cancelScheduledValues(now);
-    this.padFilter.frequency.setValueAtTime(PAD_BASE_HZ, now);
+    this.padFilter.frequency.setValueAtTime(PAD_TONE_HZ, now);
+    this.silencePersistentVoices(now);
 
     this.scheduleLoop();
     this.schedulerTimer = window.setInterval(this.scheduleLoop, SCHEDULER_INTERVAL_MS);
@@ -642,6 +674,80 @@ export class BgmEngine {
     });
     this.loopEvents = [];
     this.loopEventIndex = 0;
+  }
+
+  /* ----------------------- persistent glide voices ----------------------- */
+
+  private ensurePersistentVoices(ctx: AudioContext): boolean {
+    if (this.padVoices.length === 4 && this.bassVoice) return true;
+    const padFilter = this.padFilter;
+    const bassBus = this.bassBus;
+    if (!padFilter || !bassBus) return false;
+
+    this.teardownPersistentVoices();
+
+    try {
+      const startAt = ctx.currentTime + 0.02;
+      const firstChord = CHORDS[BAR_PROGRESSION[0]];
+
+      for (let i = 0; i < 4; i += 1) {
+        const osc = ctx.createOscillator();
+        osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+        osc.frequency.value = midiToHz(firstChord.pad[i]);
+        osc.detune.value = PAD_DETUNES[i];
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        osc.connect(gain);
+        gain.connect(padFilter);
+        osc.start(startAt);
+        this.padVoices.push({ osc, gain });
+      }
+
+      const bassOsc = ctx.createOscillator();
+      bassOsc.type = 'triangle';
+      bassOsc.frequency.value = midiToHz(firstChord.bass);
+      const bassGain = ctx.createGain();
+      bassGain.gain.value = 0;
+      bassOsc.connect(bassGain);
+      bassGain.connect(bassBus);
+      bassOsc.start(startAt);
+      this.bassVoice = { osc: bassOsc, gain: bassGain };
+      return true;
+    } catch {
+      this.teardownPersistentVoices();
+      return false;
+    }
+  }
+
+  private silencePersistentVoices(now: number): void {
+    this.padVoices.forEach(({ osc, gain }) => {
+      osc.frequency.cancelScheduledValues(now);
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setTargetAtTime(0, now, 0.4);
+    });
+    if (this.bassVoice) {
+      this.bassVoice.osc.frequency.cancelScheduledValues(now);
+      this.bassVoice.gain.gain.cancelScheduledValues(now);
+      this.bassVoice.gain.gain.setTargetAtTime(0, now, 0.4);
+    }
+  }
+
+  private teardownPersistentVoices(): void {
+    const now = this.ctx?.currentTime ?? 0;
+    const voices: PersistentVoice[] = this.bassVoice
+      ? [...this.padVoices, this.bassVoice]
+      : [...this.padVoices];
+    this.padVoices = [];
+    this.bassVoice = null;
+
+    voices.forEach(({ osc, gain }) => {
+      try {
+        osc.stop(now);
+      } catch {
+        // Already stopped.
+      }
+      this.disconnectAll([osc, gain]);
+    });
   }
 
   /* ----------------------------- file override ---------------------------- */
@@ -741,7 +847,7 @@ export class BgmEngine {
 
   /* ------------------------------ scheduler ------------------------------- */
 
-  /** Precompute one humanized 32-bar arc as an ordered list of note events. */
+  /** Precompute one humanized 32-bar arc as an ordered list of events. */
   private buildLoopEvents(): LoopEvent[] {
     const events: LoopEvent[] = [];
 
@@ -757,45 +863,53 @@ export class BgmEngine {
         const lowerIndex = Math.floor(slot / 2);
         const midi = isPedal ? OSTINATO_PEDAL_MIDI : chord.ostinato[lowerIndex];
         const baseVelocity = isPedal ? (slot === 0 ? 0.46 : 0.43) : slot === 5 ? 0.8 : 0.76;
+        const decay = clamp(
+          isPedal ? 0.5 + humanize(0.04) : 0.64 + humanize(0.04),
+          0.3,
+          NOTE_MAX_TAIL_SECONDS,
+        );
         events.push({
           kind: 'piano',
           offset: barStart + slot * EIGHTH + humanize(0.009),
           midi,
           velocity: varyVelocity(baseVelocity * arc.ostinatoLevel),
-          decay: isPedal ? 1.15 + humanize(0.12) : 2.0 + humanize(0.22),
+          decay,
           timbre: 'felt',
         });
       }
 
-      if (arc.padLevel > 0.01) {
-        events.push({
-          kind: 'pad',
-          offset: barStart + humanize(0.006),
-          chordKey,
-          level: arc.padLevel,
-          cutoff: arc.padCutoff,
-        });
-      }
-
-      if (arc.bassLevel > 0.01) {
-        events.push({
-          kind: 'bass',
-          offset: barStart + humanize(0.006),
-          midi: chord.bass,
-          level: arc.bassLevel,
-          decay: 1.74 + humanize(0.08),
-        });
-      }
+      // Persistent pad/bass targets are sent every bar so zero-level bars
+      // (1-8 and 32) smoothly glide them silent for the loop reset.
+      events.push({
+        kind: 'pad',
+        offset: barStart + humanize(0.006),
+        chordKey,
+        level: arc.padLevel,
+        cutoff: arc.padCutoff,
+      });
+      events.push({
+        kind: 'bass',
+        offset: barStart + humanize(0.006),
+        midi: chord.bass,
+        level: arc.bassLevel,
+      });
+      events.push({
+        kind: 'bass',
+        offset: barStart + BAR * 0.62,
+        midi: chord.bass,
+        level: arc.bassLevel * 0.68,
+      });
 
       if (arc.bellLevel > 0.01) {
         const phrase = BELL_PHRASE[barIdx] ?? [];
         phrase.forEach((note) => {
+          const decay = clamp(0.66 + humanize(0.03), 0.4, NOTE_MAX_TAIL_SECONDS);
           events.push({
             kind: 'piano',
             offset: barStart + note.beat * BEAT + humanize(0.011),
             midi: note.midi,
             velocity: varyVelocity(note.velocity * arc.bellLevel),
-            decay: note.decay + humanize(0.16),
+            decay,
             timbre: 'bell',
           });
         });
@@ -806,9 +920,9 @@ export class BgmEngine {
   }
 
   /**
-   * Classic Web Audio lookahead: runs every 25ms, only dispatches events that
-   * start inside the next 100ms of audioCtx.currentTime. The interval tick
-   * itself never plays a note directly.
+   * Web Audio lookahead: runs every 40ms and dispatches events that start
+   * inside the next 150ms of audioCtx.currentTime. The interval tick itself
+   * never plays a note directly.
    */
   private scheduleLoop = (): void => {
     const ctx = this.ctx;
@@ -842,7 +956,7 @@ export class BgmEngine {
       if (event.kind === 'pad') {
         this.schedulePadChord(startAt, CHORDS[event.chordKey], event.level, event.cutoff);
       } else if (event.kind === 'bass') {
-        this.scheduleBassNote(startAt, event.midi, event.level, event.decay);
+        this.scheduleBass(startAt, event.midi, event.level);
       } else {
         this.schedulePianoNote(startAt, event.midi, event.velocity, event.decay, event.timbre);
       }
@@ -876,162 +990,49 @@ export class BgmEngine {
     });
   }
 
-  private schedulePadChord(barStart: number, chord: ChordDef, level: number, cutoff: number): void {
+  /** Glide the four persistent pad oscillators into the current bar's chord. */
+  private schedulePadChord(start: number, chord: ChordDef, level: number, cutoff: number): void {
     const ctx = this.ctx;
     const padFilter = this.padFilter;
-    if (!ctx || !padFilter || !this.padLeftBus || !this.padRightBus) return;
+    if (!ctx || !padFilter || this.padVoices.length !== 4) return;
 
-    const minStart = ctx.currentTime + 0.005;
-    const anchor = Math.max(barStart, minStart);
-    const targetCutoff = clamp(cutoff, PAD_MIN_HZ, PAD_MAX_HZ);
-    padFilter.frequency.setTargetAtTime(targetCutoff, anchor, 1.0);
+    const anchor = Math.max(start, ctx.currentTime + 0.005);
+    padFilter.frequency.setTargetAtTime(
+      clamp(cutoff, PAD_MIN_HZ, PAD_MAX_HZ),
+      anchor,
+      PAD_CUTOFF_GLIDE_SECONDS,
+    );
 
     const levelClamped = clamp(level, 0, 1);
-    const basePeak = chord.pad.length >= 5 ? PAD_VOICE_PEAK * 0.9 : PAD_VOICE_PEAK * 1.12;
-
-    chord.pad.forEach((midi, index) => {
-      const start = Math.max(minStart, anchor + index * 0.055 + humanize(0.014));
-      const attack = 0.92 + humanize(0.1);
-      const release = 1.65 + humanize(0.16);
-      const releaseAnchor = anchor + BAR - 0.12 + humanize(0.025);
-      const releaseStart = Math.max(start + attack + 0.2, releaseAnchor);
-      const peak = basePeak * levelClamped * (0.9 + Math.random() * 0.18) * (index === 0 ? 1.05 : 1);
-      const left = index % 2 === 0;
-      this.schedulePadVoice(start, midiToHz(midi), peak, attack, releaseStart, release, left);
+    this.padVoices.forEach((voice, index) => {
+      voice.osc.frequency.setTargetAtTime(
+        midiToHz(chord.pad[index]),
+        anchor,
+        PAD_FREQ_GLIDE_SECONDS,
+      );
+      const targetGain = PAD_VOICE_PEAK * levelClamped * PAD_WEIGHTS[index];
+      voice.gain.gain.setTargetAtTime(targetGain, anchor, PAD_GAIN_GLIDE_SECONDS);
     });
   }
 
-  private schedulePadVoice(
-    start: number,
-    frequency: number,
-    peak: number,
-    attack: number,
-    releaseStart: number,
-    release: number,
-    left: boolean,
-  ): void {
+  /** Glide the single persistent triangle bass between roots and arc levels. */
+  private scheduleBass(start: number, midi: number, level: number): void {
     const ctx = this.ctx;
-    const bus = left ? this.padLeftBus : this.padRightBus;
-    if (!ctx || !bus) return;
-
-    const attackEnd = start + attack;
-    const end = releaseStart + release;
-    const tailStart = end - RELEASE_TAIL;
-    const safePeak = Math.max(MIN_GAIN, peak);
-
-    const voiceGain = ctx.createGain();
-    voiceGain.gain.value = 0;
-    voiceGain.gain.cancelScheduledValues(start);
-    voiceGain.gain.setValueAtTime(MIN_GAIN, start);
-    voiceGain.gain.exponentialRampToValueAtTime(safePeak, attackEnd);
-    voiceGain.gain.exponentialRampToValueAtTime(Math.max(MIN_GAIN, safePeak * 0.82), releaseStart);
-    voiceGain.gain.exponentialRampToValueAtTime(MIN_GAIN, tailStart);
-    voiceGain.gain.linearRampToValueAtTime(0, end);
-    voiceGain.connect(bus);
-
-    const sine = ctx.createOscillator();
-    sine.type = 'sine';
-    sine.frequency.setValueAtTime(frequency, start);
-    sine.detune.setValueAtTime(-3.5 + randomCents(1.5), start);
-    const sineLayer = ctx.createGain();
-    sineLayer.gain.value = 0.46;
-    sine.connect(sineLayer);
-    sineLayer.connect(voiceGain);
-
-    const triangle = ctx.createOscillator();
-    triangle.type = 'triangle';
-    triangle.frequency.setValueAtTime(frequency, start);
-    triangle.detune.setValueAtTime(3.5 + randomCents(1.5), start);
-    const triangleLayer = ctx.createGain();
-    triangleLayer.gain.value = 0.38;
-    triangle.connect(triangleLayer);
-    triangleLayer.connect(voiceGain);
-
-    // A quiet saw passes through the shared <=800Hz pad filter for warm body.
-    const saw = ctx.createOscillator();
-    saw.type = 'sawtooth';
-    saw.frequency.setValueAtTime(frequency, start);
-    saw.detune.setValueAtTime(randomCents(2.5), start);
-    const sawLayer = ctx.createGain();
-    sawLayer.gain.value = 0.12;
-    saw.connect(sawLayer);
-    sawLayer.connect(voiceGain);
-
-    const stopAt = end + 0.03;
-    sine.start(start);
-    triangle.start(start);
-    saw.start(start);
-    sine.stop(stopAt);
-    triangle.stop(stopAt);
-    saw.stop(stopAt);
-
-    const cleanup = () =>
-      this.disconnectAll([sine, triangle, saw, sineLayer, triangleLayer, sawLayer, voiceGain]);
-    this.trackSource(sine, cleanup);
-    this.trackSource(triangle, cleanup);
-    this.trackSource(saw, cleanup);
-  }
-
-  private scheduleBassNote(start: number, midi: number, level: number, decaySeconds: number): void {
-    const ctx = this.ctx;
-    const bus = this.bassBus;
-    if (!ctx || !bus) return;
+    const bass = this.bassVoice;
+    if (!ctx || !bass) return;
 
     const anchor = Math.max(start, ctx.currentTime + 0.005);
-    const attack = 0.07 + Math.random() * 0.016;
-    const end = anchor + Math.max(0.85, decaySeconds);
-    const tailStart = end - RELEASE_TAIL;
-    const mid = anchor + Math.max(attack + 0.25, (end - anchor) * 0.55);
-    const safePeak = Math.max(
-      MIN_GAIN,
-      BASS_VOICE_PEAK * clamp(level, 0, 1) * (0.92 + Math.random() * 0.14),
-    );
-
-    const voiceGain = ctx.createGain();
-    voiceGain.gain.value = 0;
-    voiceGain.gain.cancelScheduledValues(anchor);
-    voiceGain.gain.setValueAtTime(MIN_GAIN, anchor);
-    voiceGain.gain.exponentialRampToValueAtTime(safePeak, anchor + attack);
-    voiceGain.gain.exponentialRampToValueAtTime(Math.max(MIN_GAIN, safePeak * 0.6), mid);
-    voiceGain.gain.exponentialRampToValueAtTime(MIN_GAIN, tailStart);
-    voiceGain.gain.linearRampToValueAtTime(0, end);
-    voiceGain.connect(bus);
-
-    const frequency = midiToHz(midi);
-
-    const sine = ctx.createOscillator();
-    sine.type = 'sine';
-    sine.frequency.setValueAtTime(frequency, anchor);
-    const sineLayer = ctx.createGain();
-    sineLayer.gain.value = 0.55;
-    sine.connect(sineLayer);
-    sineLayer.connect(voiceGain);
-
-    const triangle = ctx.createOscillator();
-    triangle.type = 'triangle';
-    triangle.frequency.setValueAtTime(frequency, anchor);
-    triangle.detune.setValueAtTime(1.5 + randomCents(1.5), anchor);
-    const triangleLayer = ctx.createGain();
-    triangleLayer.gain.value = 0.45;
-    triangle.connect(triangleLayer);
-    triangleLayer.connect(voiceGain);
-
-    const stopAt = end + 0.03;
-    sine.start(anchor);
-    triangle.start(anchor);
-    sine.stop(stopAt);
-    triangle.stop(stopAt);
-
-    const cleanup = () => this.disconnectAll([sine, triangle, sineLayer, triangleLayer, voiceGain]);
-    this.trackSource(sine, cleanup);
-    this.trackSource(triangle, cleanup);
+    bass.osc.frequency.setTargetAtTime(midiToHz(midi), anchor, BASS_FREQ_GLIDE_SECONDS);
+    const targetGain = BASS_GAIN_MAX * clamp(level, 0, 1);
+    bass.gain.gain.setTargetAtTime(targetGain, anchor, BASS_GAIN_GLIDE_SECONDS);
   }
 
   /**
-   * Warm felt piano / celesta voice: fundamental sine + soft triangle through
-   * the shared 1.9kHz filter, plus a short octave transient on the attack.
-   * Crisp 10–14ms attack, gentle two-stage exponential decay, 20ms linear
-   * landing at 0, and source.stop(end + 30ms) for click-free one-shots.
+   * Felt piano / celesta one-shot: warm triangle fundamental + quiet sine
+   * octave harmonic (max two oscillators), 15ms linear attack, exponential
+   * decay to 0.0001, 20ms linear landing at zero, stop +40ms, and full
+   * per-note disconnect on ended. Tails are clamped to 0.7s so 8th notes
+   * never stack into a voice pileup.
    */
   private schedulePianoNote(
     start: number,
@@ -1046,78 +1047,47 @@ export class BgmEngine {
 
     const anchor = Math.max(start, ctx.currentTime + 0.005);
     const frequency = midiToHz(midi);
-    const voicePeak = timbre === 'bell' ? BELL_VOICE_PEAK : PIANO_VOICE_PEAK;
+    const voicePeak = timbre === 'bell' ? BELL_PEAK : OSTINATO_PEAK;
     const safePeak = Math.max(MIN_GAIN, clamp(velocity, 0.02, 1) * voicePeak);
-
-    const attack = 0.010 + Math.random() * 0.004;
-    const attackEnd = anchor + attack;
-    const end = anchor + Math.max(0.75, decaySeconds);
-    const tailStart = end - RELEASE_TAIL;
-    const settleEnd = Math.min(
-      tailStart - 0.05,
-      attackEnd + Math.min(0.44, Math.max(0.18, decaySeconds * 0.26)),
-    );
+    const duration = clamp(decaySeconds, 0.3, NOTE_MAX_TAIL_SECONDS);
+    const end = anchor + duration;
 
     const noteGain = ctx.createGain();
     noteGain.gain.value = 0;
-    noteGain.gain.cancelScheduledValues(anchor);
-    noteGain.gain.setValueAtTime(MIN_GAIN, anchor);
-    noteGain.gain.exponentialRampToValueAtTime(safePeak, attackEnd);
-    noteGain.gain.exponentialRampToValueAtTime(Math.max(MIN_GAIN, safePeak * 0.3), settleEnd);
-    noteGain.gain.exponentialRampToValueAtTime(MIN_GAIN, tailStart);
+    noteGain.gain.setValueAtTime(0, anchor);
+    noteGain.gain.linearRampToValueAtTime(safePeak, anchor + NOTE_ATTACK_SECONDS);
+    noteGain.gain.exponentialRampToValueAtTime(MIN_GAIN, end - NOTE_TAIL_LANDING_SECONDS);
     noteGain.gain.linearRampToValueAtTime(0, end);
     noteGain.connect(bus);
 
-    const sine = ctx.createOscillator();
-    sine.type = 'sine';
-    sine.frequency.setValueAtTime(frequency, anchor);
-    sine.detune.setValueAtTime(randomCents(1.2), anchor);
-    const sineLayer = ctx.createGain();
-    sineLayer.gain.value = 0.62;
-    sine.connect(sineLayer);
-    sineLayer.connect(noteGain);
+    const main = ctx.createOscillator();
+    main.type = 'triangle';
+    main.frequency.setValueAtTime(frequency, anchor);
+    main.detune.setValueAtTime(randomCents(1.6), anchor);
+    const mainLayer = ctx.createGain();
+    mainLayer.gain.value = 0.82;
+    main.connect(mainLayer);
+    mainLayer.connect(noteGain);
 
-    const triangle = ctx.createOscillator();
-    triangle.type = 'triangle';
-    triangle.frequency.setValueAtTime(frequency, anchor);
-    triangle.detune.setValueAtTime(randomCents(1.8), anchor);
-    const triangleLayer = ctx.createGain();
-    triangleLayer.gain.value = 0.38;
-    triangle.connect(triangleLayer);
-    triangleLayer.connect(noteGain);
+    const harmonic = ctx.createOscillator();
+    harmonic.type = 'sine';
+    harmonic.frequency.setValueAtTime(frequency * 2, anchor);
+    harmonic.detune.setValueAtTime(randomCents(2.2), anchor);
+    const harmonicLayer = ctx.createGain();
+    harmonicLayer.gain.value = 0.18;
+    harmonic.connect(harmonicLayer);
+    harmonicLayer.connect(noteGain);
 
-    // Brief octave harmonic on the attack — mostly felt on ostinato, a touch
-    // clearer on the high bell counter-melody.
-    const tine = ctx.createOscillator();
-    tine.type = 'sine';
-    tine.frequency.setValueAtTime(frequency * 2, anchor);
-    tine.detune.setValueAtTime(randomCents(2.5), anchor);
-    const tineGain = ctx.createGain();
-    const tineEnd = attackEnd + (timbre === 'bell' ? 0.24 : 0.16);
-    const tineTail = tineEnd - RELEASE_TAIL;
-    const tinePeak = Math.max(MIN_GAIN, safePeak * (timbre === 'bell' ? 0.22 : 0.16));
-    tineGain.gain.value = 0;
-    tineGain.gain.setValueAtTime(MIN_GAIN, anchor);
-    tineGain.gain.exponentialRampToValueAtTime(tinePeak, attackEnd);
-    tineGain.gain.exponentialRampToValueAtTime(MIN_GAIN, tineTail);
-    tineGain.gain.linearRampToValueAtTime(0, tineEnd);
-    tine.connect(tineGain);
-    tineGain.connect(bus);
+    const stopAt = end + NOTE_STOP_PAD_SECONDS;
+    main.start(anchor);
+    harmonic.start(anchor);
+    main.stop(stopAt);
+    harmonic.stop(stopAt);
 
-    const stopAt = end + 0.03;
-    const tineStopAt = tineEnd + 0.03;
-    sine.start(anchor);
-    triangle.start(anchor);
-    tine.start(anchor);
-    sine.stop(stopAt);
-    triangle.stop(stopAt);
-    tine.stop(tineStopAt);
-
-    const mainCleanup = () =>
-      this.disconnectAll([sine, triangle, sineLayer, triangleLayer, noteGain]);
-    this.trackSource(sine, mainCleanup);
-    this.trackSource(triangle, mainCleanup);
-    this.trackSource(tine, () => this.disconnectAll([tine, tineGain]));
+    const cleanup = () =>
+      this.disconnectAll([main, harmonic, mainLayer, harmonicLayer, noteGain]);
+    this.trackSource(main, cleanup);
+    this.trackSource(harmonic, cleanup);
   }
 }
 
