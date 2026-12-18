@@ -24,20 +24,61 @@ const RELEASE_TAIL = 0.018;
 const PITCH_VARIATION = 0.04;
 const HOVER_THROTTLE_MS = 140;
 const MAX_CONCURRENT_SFX = 6;
-const TAP_TOUCH_GAP_MS = 40;
+const TAP_TOUCH_GAP_MS = 45;
 const SCROLL_DETENT_GAP_MS = 45;
 const GENERAL_GAP_MS = 30;
 const AMBIENT_SOUNDS: ReadonlySet<SoundName> = new Set(['hover', 'sectionEnter', 'scrollDetent']);
 
+/** Shared warm filter and micro-delay for the melodic tap/touch voices. */
+const WARM_LOWPASS_HZ = 2000;
+const WARM_LOWPASS_Q = 0.45;
+const MICRO_DELAY_LEFT_SECONDS = 0.11;
+const MICRO_DELAY_RIGHT_SECONDS = 0.165;
+const MICRO_DELAY_TONE_HZ = 1800;
+const MICRO_DELAY_WET = 0.18;
+const MICRO_DELAY_FEEDBACK_LEFT = 0.2;
+const MICRO_DELAY_FEEDBACK_RIGHT = 0.18;
+
+/** A-minor pentatonic pools: tap cycles A4/C5/E5; touch climbs E5–E6. */
+const TAP_NOTES = [440, 523.25, 659.25] as const;
+const TOUCH_NOTES = [659.25, 783.99, 880, 1046.5, 1174.66, 1318.51] as const;
+
+const TAP_ATTACK_SECONDS = 0.019;
+const TAP_DECAY_SECONDS = 0.26;
+const TAP_PEAK = 0.34;
+const TAP_HARMONIC_RATIO = 2;
+const TAP_HARMONIC_LEVEL = 0.18;
+
+const TOUCH_ATTACK_SECONDS = 0.026;
+const TOUCH_DECAY_SECONDS = 0.4;
+const TOUCH_PEAK = 0.27;
+const TOUCH_HARMONIC_RATIO = 1.5;
+const TOUCH_HARMONIC_LEVEL = 0.12;
+
+const HOVER_FREQUENCY = 659.25;
+const HOVER_ATTACK_SECONDS = 0.018;
+const HOVER_DECAY_SECONDS = 0.12;
+const HOVER_PEAK = 0.028;
+const HOVER_LOWPASS_HZ = 1200;
+
+const DETENT_FREQUENCY = 440;
+const DETENT_ATTACK_SECONDS = 0.018;
+const DETENT_DECAY_SECONDS = 0.12;
+const DETENT_PEAK = 0.055;
+const DETENT_LOWPASS_HZ = 1100;
+
+const NOTE_TAIL_FADE_SECONDS = 0.025;
+const NOTE_STOP_PAD_SECONDS = 0.04;
+
 /** Conservative upper bounds for each patch, used to release a concurrency slot. */
 const PATCH_DURATIONS: Record<SoundName, number> = {
-  tap: 0.3,
-  touch: 0.36,
-  hover: 0.22,
+  tap: 0.33,
+  touch: 0.48,
+  hover: 0.2,
   open: 1.35,
   close: 0.8,
   sectionEnter: 2.2,
-  scrollDetent: 0.32,
+  scrollDetent: 0.2,
   celebrate: 3.3,
 };
 
@@ -87,6 +128,18 @@ interface NoiseSpec {
   peak: number;
 }
 
+interface HarmonicNoteSpec {
+  frequency: number;
+  attack: number;
+  /** Exponential decay from peak to the final 25 ms linear landing. */
+  decay: number;
+  peak: number;
+  harmonicRatio?: number;
+  harmonicLevel?: number;
+  filterHz?: number;
+  filterQ?: number;
+}
+
 /**
  * Procedural UI soundscape. Everything is synthesized from sine/triangle
  * oscillators and short filtered noise bursts — no files, no dependencies.
@@ -97,6 +150,7 @@ export class SoundEngine {
   private sfxLevel: GainNode | null = null;
   private duckGain: GainNode | null = null;
   private sfxBus: GainNode | null = null;
+  private warmFilter: BiquadFilterNode | null = null;
   private musicInput: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private unavailable = false;
@@ -107,6 +161,8 @@ export class SoundEngine {
   private lastHoverAt = Number.NEGATIVE_INFINITY;
   private lastPlayedAt = new Map<SoundName, number>();
   private activePatches = 0;
+  private tapStep = 0;
+  private touchStep = 0;
 
   isMuted = (): boolean => this.muted;
 
@@ -258,6 +314,53 @@ export class SoundEngine {
       const sfxBus = ctx.createGain();
       sfxBus.gain.value = 1;
 
+      const warmFilter = ctx.createBiquadFilter();
+      warmFilter.type = 'lowpass';
+      warmFilter.frequency.value = WARM_LOWPASS_HZ;
+      warmFilter.Q.value = WARM_LOWPASS_Q;
+
+      // Tap/touch sing through one warm low-pass, then a shared stereo
+      // micro-delay (110 ms left / 165 ms right, filtered 1.8 kHz).
+      const melodicBus = ctx.createGain();
+      melodicBus.gain.value = 1;
+      warmFilter.connect(melodicBus);
+      melodicBus.connect(sfxBus);
+
+      const delaySend = ctx.createGain();
+      delaySend.gain.value = MICRO_DELAY_WET;
+      melodicBus.connect(delaySend);
+
+      const wireMicroDelay = (delaySeconds: number, feedback: number, pan: number): void => {
+        const delay = ctx.createDelay(0.5);
+        delay.delayTime.value = delaySeconds;
+        const tone = ctx.createBiquadFilter();
+        tone.type = 'lowpass';
+        tone.frequency.value = MICRO_DELAY_TONE_HZ;
+        tone.Q.value = 0.45;
+        const feedbackGain = ctx.createGain();
+        feedbackGain.gain.value = feedback;
+
+        delaySend.connect(delay);
+        delay.connect(tone);
+        tone.connect(feedbackGain);
+        feedbackGain.connect(delay);
+
+        if (typeof ctx.createStereoPanner === 'function') {
+          try {
+            const panner = ctx.createStereoPanner();
+            panner.pan.value = pan;
+            tone.connect(panner);
+            panner.connect(sfxBus);
+            return;
+          } catch {
+            // Fall back to a centred return below.
+          }
+        }
+        tone.connect(sfxBus);
+      };
+      wireMicroDelay(MICRO_DELAY_LEFT_SECONDS, MICRO_DELAY_FEEDBACK_LEFT, -0.55);
+      wireMicroDelay(MICRO_DELAY_RIGHT_SECONDS, MICRO_DELAY_FEEDBACK_RIGHT, 0.55);
+
       const sfxLevel = ctx.createGain();
       sfxLevel.gain.value = this.muted ? 0 : SFX_LEVEL;
 
@@ -293,6 +396,7 @@ export class SoundEngine {
       this.sfxLevel = sfxLevel;
       this.duckGain = duckGain;
       this.sfxBus = sfxBus;
+      this.warmFilter = warmFilter;
       this.musicInput = musicInput;
       this.noiseBuffer = this.createNoiseBuffer(ctx);
       return true;
@@ -302,6 +406,7 @@ export class SoundEngine {
       this.sfxLevel = null;
       this.duckGain = null;
       this.sfxBus = null;
+      this.warmFilter = null;
       this.musicInput = null;
       this.noiseBuffer = null;
       return false;
@@ -465,24 +570,117 @@ export class SoundEngine {
 
   /* ------------------------------ patches -------------------------------- */
 
-  /** Short, warm wood/glass tick that carries on small phone speakers. */
+  /**
+   * Velvety harmonic one-shot: linear 0→peak attack, graceful exponential
+   * decay to -80 dB, then a 25 ms linear landing to exact zero. Sources stop
+   * 40 ms after the envelope and every per-note node disconnects on ended.
+   */
+  private harmonicNote(
+    ctx: AudioContext,
+    destination: AudioNode,
+    start: number,
+    spec: HarmonicNoteSpec,
+  ): void {
+    const noteGain = ctx.createGain();
+    noteGain.gain.value = 0;
+
+    const envelopeEnd = start + spec.attack + spec.decay;
+    noteGain.gain.setValueAtTime(0, start);
+    noteGain.gain.linearRampToValueAtTime(spec.peak, start + spec.attack);
+    noteGain.gain.exponentialRampToValueAtTime(MIN_GAIN, envelopeEnd - NOTE_TAIL_FADE_SECONDS);
+    noteGain.gain.linearRampToValueAtTime(0, envelopeEnd);
+
+    const stopAt = envelopeEnd + NOTE_STOP_PAD_SECONDS;
+    const nodes: AudioNode[] = [noteGain];
+    let pending = 0;
+    let cleaned = false;
+
+    const cleanup = () => {
+      cleaned = true;
+      nodes.forEach((node) => {
+        try {
+          node.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+      });
+    };
+    const onEnded = () => {
+      pending -= 1;
+      if (pending > 0 || cleaned) return;
+      cleanup();
+    };
+
+    const addVoice = (frequency: number, level: number): void => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(frequency, start);
+      const layer = ctx.createGain();
+      layer.gain.value = level;
+      osc.connect(layer);
+      layer.connect(noteGain);
+      osc.addEventListener('ended', onEnded, { once: true });
+      osc.start(start);
+      osc.stop(stopAt);
+      pending += 1;
+      nodes.push(osc, layer);
+    };
+
+    addVoice(spec.frequency, 1);
+    if (spec.harmonicRatio && spec.harmonicLevel) {
+      addVoice(spec.frequency * spec.harmonicRatio, spec.harmonicLevel);
+    }
+
+    let terminal: AudioNode = noteGain;
+    if (spec.filterHz) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(spec.filterHz, start);
+      filter.Q.value = spec.filterQ ?? 0.45;
+      noteGain.connect(filter);
+      nodes.push(filter);
+      terminal = filter;
+    }
+    terminal.connect(destination);
+  }
+
+  /** Silky glass-celesta chime cycling gently through A4, C5, E5. */
   private playTap(ctx: AudioContext, bus: AudioNode, t: number): void {
-    this.tone(ctx, bus, t, { type: 'triangle', frequency: 560, endFrequency: 500, attack: 0.003, hold: 0.008, release: 0.07, peak: 0.36 });
-    this.tone(ctx, bus, t, { type: 'sine', frequency: 1560, endFrequency: 1320, attack: 0.002, release: 0.03, peak: 0.085 });
-    this.noise(ctx, bus, t, { filter: 'lowpass', frequency: 1500, q: 0.8, attack: 0.002, release: 0.04, peak: 0.135 });
+    const frequency = TAP_NOTES[this.tapStep % TAP_NOTES.length];
+    this.tapStep = (this.tapStep + 1) % TAP_NOTES.length;
+    this.harmonicNote(ctx, this.warmFilter ?? bus, t, {
+      frequency,
+      attack: TAP_ATTACK_SECONDS,
+      decay: TAP_DECAY_SECONDS,
+      peak: TAP_PEAK,
+      harmonicRatio: TAP_HARMONIC_RATIO,
+      harmonicLevel: TAP_HARMONIC_LEVEL,
+    });
   }
 
-  /** Soft airy percussive tick for photos and touch cards. */
+  /** Weightless stardust note stepping through the upper A-minor pentatonic. */
   private playTouch(ctx: AudioContext, bus: AudioNode, t: number): void {
-    this.tone(ctx, bus, t, { type: 'sine', frequency: 350, endFrequency: 300, attack: 0.004, hold: 0.012, release: 0.095, peak: 0.4 });
-    this.tone(ctx, bus, t, { type: 'triangle', frequency: 720, endFrequency: 650, attack: 0.003, release: 0.05, peak: 0.09 });
-    this.noise(ctx, bus, t, { filter: 'bandpass', frequency: 1800, endFrequency: 1400, q: 0.75, attack: 0.003, release: 0.08, peak: 0.15 });
+    const frequency = TOUCH_NOTES[this.touchStep % TOUCH_NOTES.length];
+    this.touchStep = (this.touchStep + 1) % TOUCH_NOTES.length;
+    this.harmonicNote(ctx, this.warmFilter ?? bus, t, {
+      frequency,
+      attack: TOUCH_ATTACK_SECONDS,
+      decay: TOUCH_DECAY_SECONDS,
+      peak: TOUCH_PEAK,
+      harmonicRatio: TOUCH_HARMONIC_RATIO,
+      harmonicLevel: TOUCH_HARMONIC_LEVEL,
+    });
   }
 
-  /** Barely-there micro tick; the caller throttles and checks pointer type. */
+  /** Barely-there low-passed sine whisper; the caller checks pointer + throttle. */
   private playHover(ctx: AudioContext, bus: AudioNode, t: number): void {
-    this.tone(ctx, bus, t, { type: 'sine', frequency: 1000, endFrequency: 940, attack: 0.002, release: 0.02, peak: 0.036 });
-    this.noise(ctx, bus, t, { filter: 'lowpass', frequency: 2400, q: 0.6, attack: 0.001, release: 0.014, peak: 0.018 });
+    this.harmonicNote(ctx, bus, t, {
+      frequency: HOVER_FREQUENCY,
+      attack: HOVER_ATTACK_SECONDS,
+      decay: HOVER_DECAY_SECONDS,
+      peak: HOVER_PEAK,
+      filterHz: HOVER_LOWPASS_HZ,
+    });
   }
 
   /** Warm rising G-major chime with a soft airy swell. */
@@ -511,11 +709,15 @@ export class SoundEngine {
     this.tone(ctx, bus, t + 0.12, { type: 'sine', frequency: 523.25, attack: 0.36, hold: 0, release: 0.75, peak: 0.045 });
   }
 
-  /** Faint mechanical detent when stepping between gallery items, lifted for phone speakers. */
+  /** Velvety low-passed whisper when stepping between gallery items. */
   private playScrollDetent(ctx: AudioContext, bus: AudioNode, t: number): void {
-    this.tone(ctx, bus, t, { type: 'sine', frequency: 170, endFrequency: 140, attack: 0.004, hold: 0.008, release: 0.06, peak: 0.24 });
-    this.tone(ctx, bus, t, { type: 'triangle', frequency: 850, endFrequency: 700, attack: 0.002, release: 0.03, peak: 0.07 });
-    this.noise(ctx, bus, t, { filter: 'bandpass', frequency: 1800, q: 1.1, attack: 0.002, release: 0.03, peak: 0.075 });
+    this.harmonicNote(ctx, bus, t, {
+      frequency: DETENT_FREQUENCY,
+      attack: DETENT_ATTACK_SECONDS,
+      decay: DETENT_DECAY_SECONDS,
+      peak: DETENT_PEAK,
+      filterHz: DETENT_LOWPASS_HZ,
+    });
   }
 
   /** Warm shimmering arpeggio for a sealed wish or the midnight lift. */
