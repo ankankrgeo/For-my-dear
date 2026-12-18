@@ -2,6 +2,7 @@ export const WISH_STORAGE_KEY = 'rinky-2027-wish-v1';
 export const WISH_MAX_LENGTH = 280;
 export const SOUND_MUTED_STORAGE_KEY = 'rinky-2027-sound-muted-v1';
 export const MUSIC_MUTED_STORAGE_KEY = 'rinky-2027-music-muted-v1';
+export const MIDNIGHT_SEEN_STORAGE_KEY = 'rinky-2027-midnight-seen-v1';
 
 export interface StoredWish {
   text: string;
@@ -101,5 +102,24 @@ export function writeMusicMuted(muted: boolean): void {
     else window.localStorage.removeItem(MUSIC_MUTED_STORAGE_KEY);
   } catch {
     // Storage can be unavailable; the in-memory toggle still works for this visit.
+  }
+}
+
+/** True once the midnight reveal has played on this device (post-midnight entry). */
+export function readMidnightSeen(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(MIDNIGHT_SEEN_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function writeMidnightSeen(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(MIDNIGHT_SEEN_STORAGE_KEY, '1');
+  } catch {
+    // Storage can be unavailable; the ceremony still plays for this visit.
   }
 }

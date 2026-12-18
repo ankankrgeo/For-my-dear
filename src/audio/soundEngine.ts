@@ -8,7 +8,8 @@ export type SoundName =
   | 'close'
   | 'sectionEnter'
   | 'scrollDetent'
-  | 'celebrate';
+  | 'celebrate'
+  | 'midnightReveal';
 
 export type SoundPointerType = 'mouse' | 'touch' | 'pen' | 'keyboard' | 'unknown';
 
@@ -80,7 +81,17 @@ const PATCH_DURATIONS: Record<SoundName, number> = {
   sectionEnter: 2.2,
   scrollDetent: 0.2,
   celebrate: 3.3,
+  midnightReveal: 1.9,
 };
+
+/** A-minor 9th glass-celesta shimmer for the 2027 reveal: A4, E5, B5, C6. */
+const MIDNIGHT_REVEAL_NOTES = [
+  { frequency: 440, delay: 0, attack: 0.046, decay: 1.55, peak: 0.052, harmonicLevel: 0.08 },
+  { frequency: 659.25, delay: 0.18, attack: 0.042, decay: 1.45, peak: 0.042, harmonicLevel: 0.07 },
+  { frequency: 987.77, delay: 0.36, attack: 0.04, decay: 1.35, peak: 0.034, harmonicLevel: 0.06 },
+  { frequency: 1046.5, delay: 0.54, attack: 0.036, decay: 1.25, peak: 0.026, harmonicLevel: 0.05 },
+] as const;
+const MIDNIGHT_REVEAL_HARMONIC_RATIO = 2;
 
 function getAudioContextCtor(): typeof AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -165,6 +176,11 @@ export class SoundEngine {
   private touchStep = 0;
 
   isMuted = (): boolean => this.muted;
+
+  /** Restrained A-minor 9th shimmer for the 2027 reveal; no-ops until audio is unlocked. */
+  playMidnightReveal = (): void => {
+    this.play('midnightReveal');
+  };
 
   /** True when UI SFX would actually be heard (unmuted and not ducked by a voice note). */
   isAudible = (): boolean => !this.muted && this.duckSources.size === 0;
@@ -284,6 +300,9 @@ export class SoundEngine {
           break;
         case 'celebrate':
           this.playCelebrate(ctx, bus, start);
+          break;
+        case 'midnightReveal':
+          this.playMidnightRevealPatch(ctx, bus, start);
           break;
       }
     } catch {
@@ -717,6 +736,25 @@ export class SoundEngine {
       decay: DETENT_DECAY_SECONDS,
       peak: DETENT_PEAK,
       filterHz: DETENT_LOWPASS_HZ,
+    });
+  }
+
+  /**
+   * Hushed glass-celesta chord (A4, E5, B5, C6) staggered by 180 ms. Each
+   * voice is a warm sine plus a whisper-quiet octave harmonic, routed through
+   * the shared warm low-pass and stereo micro-delay for zero-crackle tails.
+   */
+  private playMidnightRevealPatch(ctx: AudioContext, bus: AudioNode, t: number): void {
+    const destination = this.warmFilter ?? bus;
+    MIDNIGHT_REVEAL_NOTES.forEach((note) => {
+      this.harmonicNote(ctx, destination, t + note.delay, {
+        frequency: note.frequency,
+        attack: note.attack,
+        decay: note.decay,
+        peak: note.peak,
+        harmonicRatio: MIDNIGHT_REVEAL_HARMONIC_RATIO,
+        harmonicLevel: note.harmonicLevel,
+      });
     });
   }
 

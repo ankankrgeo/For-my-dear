@@ -678,306 +678,31 @@
   }
 }
 
-/* --- Midnight release arrival (when the curtain lifts) -------------------- */
+/* --- Midnight release arrival (when the velvet parts) -------------------- */
 
-.hero.is-celebrating .hero__title {
-  animation: hero-title-arrive 860ms var(--ease-out) both;
+.hero.is-celebrating {
+  transform-origin: 50% 42%;
+  will-change: opacity, transform;
+  animation: hero-keepsake-enter 1150ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.hero.is-celebrating .feature-plate {
-  animation: hero-plate-arrive 920ms var(--ease-out) 90ms both;
-}
-
-.hero.is-celebrating .hero__body {
-  animation: hero-body-arrive 780ms var(--ease-out) 210ms both;
-}
-
-@keyframes hero-title-arrive {
+@keyframes hero-keepsake-enter {
   from {
-    opacity: 0;
-    transform: translateY(24px);
-    filter: blur(4px);
+    opacity: 0.35;
+    transform: scale3d(1.025, 1.025, 1);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
-  }
-}
-
-@keyframes hero-plate-arrive {
-  from {
-    opacity: 0;
-    transform: translateY(26px) rotate(3.6deg);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) rotate(2.2deg);
-  }
-}
-
-@keyframes hero-body-arrive {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* --- Midnight curtain ----------------------------------------------------- */
-
-.midnight-curtain {
-  position: fixed;
-  inset: 0;
-  z-index: 400;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background:
-    radial-gradient(58% 52% at 50% 46%, var(--candle-glow) 0%, transparent 68%),
-    linear-gradient(180deg, var(--ink-950) 0%, var(--ink-900) 52%, var(--ink-950) 100%);
-  color: var(--text-on-dark);
-  cursor: pointer;
-  transform: translateY(0);
-  will-change: transform;
-  border-bottom: 1px solid var(--line-dark);
-}
-
-.midnight-curtain:focus,
-.midnight-curtain:focus-visible {
-  outline: none;
-}
-
-.midnight-curtain.is-lifting {
-  transform: translateY(-101%);
-  transition: transform var(--dur-curtain) var(--ease-out);
-  box-shadow: 0 42px 90px -10px rgba(5, 3, 2, 0.75);
-}
-
-.midnight-curtain__glow {
-  position: absolute;
-  width: min(86vw, 54rem);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--candle-glow) 0%, transparent 64%);
-  pointer-events: none;
-}
-
-.midnight-curtain__content {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  max-width: 62rem;
-  padding-inline: var(--gutter);
-  text-align: center;
-}
-
-.midnight-curtain.is-lifting .midnight-curtain__content {
-  opacity: 0;
-  transform: translateY(-22px);
-  transition:
-    opacity 600ms var(--ease-in),
-    transform 900ms var(--ease-out);
-}
-
-.midnight-curtain__star {
-  margin-bottom: 1.4rem;
-  color: var(--gold-400);
-  opacity: 0;
-  animation: curtain-star 820ms var(--ease-out) 180ms both;
-}
-
-.midnight-curtain__line {
-  color: var(--paper-50);
-  font-family: var(--font-display);
-  font-size: clamp(2.6rem, 1.35rem + 5.4vw, 5.4rem);
-  font-weight: 500;
-  line-height: 0.96;
-  letter-spacing: -0.03em;
-  opacity: 0;
-  animation: curtain-line 780ms var(--ease-out) 120ms both;
-}
-
-.midnight-curtain__line em {
-  display: block;
-  padding-right: 0.08em;
-  color: var(--gold-400);
-  font-style: italic;
-  font-weight: 500;
-}
-
-.midnight-curtain__rule {
-  width: min(17rem, 56vw);
-  height: 1px;
-  margin: 1.65rem 0 1.3rem;
-  background-color: var(--gold-500);
-  transform: scaleX(0);
-  animation: curtain-rule 920ms var(--ease-out) 380ms both;
-}
-
-.midnight-curtain__sub {
-  color: var(--text-on-dark-soft);
-  font-family: var(--font-serif);
-  font-size: clamp(1.05rem, 1rem + 0.45vw, 1.38rem);
-  font-style: italic;
-  line-height: 1.45;
-  opacity: 0;
-  animation: curtain-sub 780ms var(--ease-out) 560ms both;
-}
-
-.midnight-curtain__skip {
-  position: absolute;
-  right: max(1.15rem, env(safe-area-inset-right));
-  bottom: max(1.15rem, env(safe-area-inset-bottom));
-  z-index: 2;
-  min-height: 44px;
-  padding: 0.55rem 1rem;
-  border: 1px solid var(--line-dark);
-  border-radius: var(--radius-pill);
-  background-color: color-mix(in srgb, var(--ink-900) 74%, transparent);
-  color: var(--text-on-dark-soft);
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1.2;
-  transition:
-    color var(--dur-fast) var(--ease-soft),
-    border-color var(--dur-fast) var(--ease-soft),
-    background-color var(--dur-fast) var(--ease-soft);
-}
-
-.midnight-curtain.is-lifting .midnight-curtain__skip {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 180ms ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .midnight-curtain__skip:hover {
-    border-color: var(--gold-500);
-    color: var(--paper-50);
-    background-color: var(--ink-800);
-  }
-}
-
-@keyframes curtain-star {
-  from {
-    opacity: 0;
-    transform: scale(0.7) rotate(-25deg);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) rotate(0deg);
-  }
-}
-
-@keyframes curtain-line {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-    filter: blur(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
-  }
-}
-
-@keyframes curtain-rule {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
-@keyframes curtain-sub {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Reduced motion: the curtain holds briefly and fades; the hero is simply there. */
-.midnight-curtain.is-reduced {
-  will-change: auto;
-}
-
-.midnight-curtain.is-reduced.is-lifting {
-  transform: none;
-  opacity: 0;
-  transition: opacity 330ms ease;
-}
-
-.midnight-curtain.is-reduced.is-lifting .midnight-curtain__content {
-  transform: none;
-  opacity: 1;
-  transition: none;
-}
-
-.midnight-curtain.is-reduced .midnight-curtain__star,
-.midnight-curtain.is-reduced .midnight-curtain__line,
-.midnight-curtain.is-reduced .midnight-curtain__sub {
-  transform: none;
-  filter: none;
-  animation: curtain-fade 360ms ease 60ms both;
-}
-
-.midnight-curtain.is-reduced .midnight-curtain__rule {
-  transform: scaleX(1);
-  animation: curtain-fade 360ms ease 60ms both;
-}
-
-@keyframes curtain-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
+    transform: scale3d(1, 1, 1);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero.is-celebrating .hero__title,
-  .hero.is-celebrating .feature-plate,
-  .hero.is-celebrating .hero__body {
+  .hero.is-celebrating {
     animation: none;
-  }
-
-  .midnight-curtain.is-lifting {
-    transform: none;
-    opacity: 0;
-    transition: opacity 330ms ease;
-  }
-
-  .midnight-curtain.is-lifting .midnight-curtain__content {
-    transform: none;
     opacity: 1;
-    transition: none;
-  }
-
-  .midnight-curtain__star,
-  .midnight-curtain__line,
-  .midnight-curtain__sub,
-  .midnight-curtain__rule {
     transform: none;
-    filter: none;
-    animation: curtain-fade 360ms ease 60ms both;
-  }
-
-  .midnight-curtain__rule {
-    transform: scaleX(1);
+    will-change: auto;
   }
 
   .hero__cta svg,

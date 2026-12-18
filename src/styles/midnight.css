@@ -1,0 +1,604 @@
+/* ==========================================================================
+   The Unsealing of 2027 — midnight reveal
+   Obsidian velvet, an antique-gold meridian, 2026 → 2027, a foil sheen,
+   candlelight motes, and two velvet panels parting over the keepsake hero.
+   Every animation below drives transform and opacity only.
+   ========================================================================== */
+
+.midnight-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  contain: layout style paint;
+  isolation: isolate;
+  color: var(--text-on-dark);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  animation: mr-root-in 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.midnight-reveal:focus,
+.midnight-reveal:focus-visible {
+  outline: none;
+}
+
+/* --- Act I: velvet backdrop and warm bloom -------------------------------- */
+
+.midnight-reveal__veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(72% 62% at 50% 48%, rgba(232, 184, 108, 0.08) 0%, rgba(15, 11, 8, 0) 66%),
+    linear-gradient(180deg, var(--ink-950) 0%, #0a0604 46%, #050302 100%);
+  animation: mr-veil 2950ms linear both;
+}
+
+.midnight-reveal__glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  width: min(86vw, 48rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(232, 184, 108, 0.3) 0%,
+    rgba(214, 176, 109, 0.14) 32%,
+    rgba(122, 87, 38, 0.06) 56%,
+    rgba(15, 11, 8, 0) 72%
+  );
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0) scale3d(0.55, 0.55, 1);
+  animation: mr-glow 2850ms linear both;
+}
+
+@keyframes mr-root-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mr-veil {
+  0% {
+    opacity: 1;
+  }
+  62.7% {
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.65, 0, 0.25, 1);
+  }
+  88% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes mr-glow {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(0.55, 0.55, 1);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  22% {
+    opacity: 0.85;
+    transform: translate3d(-50%, -50%, 0) scale3d(0.94, 0.94, 1);
+  }
+  62% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.04, 1.04, 1);
+    animation-timing-function: cubic-bezier(0.65, 0, 0.25, 1);
+  }
+  92% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.16, 1.16, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.16, 1.16, 1);
+  }
+}
+
+/* --- Gold meridian hairline ----------------------------------------------- */
+
+.midnight-reveal__seam {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  width: 1px;
+  height: min(64vh, 34rem);
+  margin-left: -0.5px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(214, 176, 109, 0) 0%,
+    rgba(214, 176, 109, 0.5) 16%,
+    var(--gold-300) 50%,
+    rgba(214, 176, 109, 0.5) 84%,
+    rgba(214, 176, 109, 0) 100%
+  );
+  opacity: 1;
+  transform: translate3d(0, -50%, 0) scaleY(0);
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  animation:
+    mr-seam-draw 700ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both,
+    mr-seam-fade 860ms cubic-bezier(0.65, 0, 0.25, 1) 1850ms both;
+}
+
+@keyframes mr-seam-draw {
+  from {
+    transform: translate3d(0, -50%, 0) scaleY(0);
+  }
+  to {
+    transform: translate3d(0, -50%, 0) scaleY(1);
+  }
+}
+
+@keyframes mr-seam-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* --- Act III: velvet panels ----------------------------------------------- */
+
+.midnight-reveal__curtain {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 50.25%;
+  pointer-events: none;
+  background-color: #070403;
+  will-change: transform;
+}
+
+.midnight-reveal__curtain--left {
+  left: 0;
+  background-image:
+    linear-gradient(
+      90deg,
+      rgba(255, 236, 201, 0.02) 0%,
+      rgba(0, 0, 0, 0) 18%,
+      rgba(255, 236, 201, 0.028) 34%,
+      rgba(0, 0, 0, 0.22) 58%,
+      rgba(0, 0, 0, 0.5) 82%,
+      rgba(0, 0, 0, 0.62) 100%
+    ),
+    linear-gradient(180deg, #100b08 0%, #0a0604 48%, #060403 100%);
+  animation: mr-part-left 1150ms cubic-bezier(0.65, 0, 0.25, 1) 1850ms both;
+}
+
+.midnight-reveal__curtain--right {
+  right: 0;
+  background-image:
+    linear-gradient(
+      270deg,
+      rgba(255, 236, 201, 0.02) 0%,
+      rgba(0, 0, 0, 0) 18%,
+      rgba(255, 236, 201, 0.028) 34%,
+      rgba(0, 0, 0, 0.22) 58%,
+      rgba(0, 0, 0, 0.5) 82%,
+      rgba(0, 0, 0, 0.62) 100%
+    ),
+    linear-gradient(180deg, #100b08 0%, #0a0604 48%, #060403 100%);
+  animation: mr-part-right 1150ms cubic-bezier(0.65, 0, 0.25, 1) 1850ms both;
+}
+
+.midnight-reveal__curtain::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(
+    180deg,
+    rgba(237, 210, 154, 0) 0%,
+    rgba(237, 210, 154, 0.34) 16%,
+    rgba(243, 233, 216, 0.72) 50%,
+    rgba(237, 210, 154, 0.34) 84%,
+    rgba(237, 210, 154, 0) 100%
+  );
+  opacity: 0;
+  animation: mr-edge-in 600ms cubic-bezier(0.22, 1, 0.36, 1) 280ms both;
+}
+
+.midnight-reveal__curtain--left::after {
+  right: 0;
+}
+
+.midnight-reveal__curtain--right::after {
+  left: 0;
+}
+
+@keyframes mr-part-left {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+@keyframes mr-part-right {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@keyframes mr-edge-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* --- Act II: 2026 → 2027 typography --------------------------------------- */
+
+.midnight-reveal__motes {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.midnight-reveal__stage {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  padding-inline: var(--gutter);
+  pointer-events: none;
+  text-align: center;
+}
+
+.midnight-reveal__year-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0.22em 0.2em;
+  margin: -0.22em -0.2em;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: clamp(4.6rem, 2.4rem + 12vw, 11rem);
+  font-weight: 500;
+  line-height: 0.92;
+  font-optical-sizing: auto;
+}
+
+.midnight-reveal__year-old,
+.midnight-reveal__year-new {
+  grid-area: 1 / 1;
+  display: block;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+
+.midnight-reveal__year-old {
+  color: color-mix(in srgb, var(--paper-100) 72%, transparent);
+  opacity: 0;
+  transform: translate3d(0, 0.14em, 0) scale3d(0.965, 0.965, 1);
+  animation: mr-year-old 1500ms linear 120ms both;
+}
+
+.midnight-reveal__year-new {
+  color: var(--gold-300);
+  background-image: linear-gradient(
+    180deg,
+    var(--paper-50) 0%,
+    #f4e2bd 46%,
+    var(--gold-300) 76%,
+    var(--gold-400) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  opacity: 0;
+  transform: translate3d(0, 0.24em, 0) scale3d(0.96, 0.96, 1);
+  animation: mr-year-new 1700ms linear 1000ms both;
+}
+
+.midnight-reveal__sheen {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 34%;
+  margin-left: -17%;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    rgba(255, 244, 218, 0) 0%,
+    rgba(255, 244, 218, 0.18) 28%,
+    rgba(255, 246, 224, 0.72) 50%,
+    rgba(255, 244, 218, 0.18) 72%,
+    rgba(255, 244, 218, 0) 100%
+  );
+  mix-blend-mode: screen;
+  opacity: 0;
+  transform: translate3d(-240%, 0, 0) skewX(-14deg);
+  will-change: transform, opacity;
+  animation: mr-sheen 900ms linear 1340ms both;
+}
+
+@keyframes mr-year-old {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0.14em, 0) scale3d(0.965, 0.965, 1);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  30% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  54% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  76% {
+    opacity: 0;
+    transform: translate3d(0, -0.2em, 0) scale3d(1.045, 0.985, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -0.2em, 0) scale3d(1.045, 0.985, 1);
+  }
+}
+
+@keyframes mr-year-new {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0.24em, 0) scale3d(0.96, 0.96, 1);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  28% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  62% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+    animation-timing-function: cubic-bezier(0.65, 0, 0.25, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -0.1em, 0) scale3d(1.015, 1.015, 1);
+  }
+}
+
+@keyframes mr-sheen {
+  0% {
+    opacity: 0;
+    transform: translate3d(-240%, 0, 0) skewX(-14deg);
+  }
+  14% {
+    opacity: 0.9;
+  }
+  58% {
+    opacity: 0.9;
+  }
+  86% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(250%, 0, 0) skewX(-14deg);
+  }
+}
+
+.midnight-reveal__rule {
+  display: block;
+  width: min(15rem, 54vw);
+  height: 1px;
+  margin-top: clamp(0.7rem, 2.2vh, 1.35rem);
+  background: linear-gradient(
+    90deg,
+    rgba(214, 176, 109, 0) 0%,
+    rgba(214, 176, 109, 0.55) 24%,
+    var(--gold-300) 50%,
+    rgba(214, 176, 109, 0.55) 76%,
+    rgba(214, 176, 109, 0) 100%
+  );
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  animation: mr-rule 1450ms linear 1250ms both;
+}
+
+.midnight-reveal__label {
+  margin-top: clamp(0.85rem, 2.4vh, 1.4rem);
+  color: var(--gold-300);
+  font-family: var(--font-sans);
+  font-size: clamp(0.66rem, 0.58rem + 0.28vw, 0.82rem);
+  font-weight: 600;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  text-transform: uppercase;
+  opacity: 0;
+  transform: translate3d(0, 0.55rem, 0);
+  will-change: transform, opacity;
+  animation: mr-label 1500ms linear 1400ms both;
+}
+
+@keyframes mr-rule {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  35% {
+    opacity: 0.95;
+    transform: scaleX(1);
+  }
+  62% {
+    opacity: 0.95;
+    transform: scaleX(1);
+    animation-timing-function: cubic-bezier(0.65, 0, 0.25, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.04);
+  }
+}
+
+@keyframes mr-label {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0.55rem, 0);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  32% {
+    opacity: 0.96;
+    transform: translate3d(0, 0, 0);
+  }
+  60% {
+    opacity: 0.96;
+    transform: translate3d(0, 0, 0);
+    animation-timing-function: cubic-bezier(0.65, 0, 0.25, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -0.35rem, 0);
+  }
+}
+
+/* --- Skip affordance ------------------------------------------------------- */
+
+.midnight-reveal__skip {
+  position: absolute;
+  right: max(1.15rem, env(safe-area-inset-right));
+  bottom: max(1.15rem, env(safe-area-inset-bottom));
+  z-index: 9;
+  min-height: 44px;
+  padding: 0.55rem 1.05rem;
+  border: 1px solid var(--line-dark);
+  border-radius: var(--radius-pill);
+  background-color: rgba(15, 11, 8, 0.66);
+  color: var(--text-on-dark-soft);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  cursor: pointer;
+  opacity: 0;
+  animation: mr-skip-in 620ms cubic-bezier(0.22, 1, 0.36, 1) 900ms both;
+}
+
+.midnight-reveal__skip:focus-visible {
+  outline: 2px solid var(--gold-400);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .midnight-reveal__skip:hover {
+    border-color: var(--gold-500);
+    background-color: var(--ink-800);
+    color: var(--paper-50);
+  }
+}
+
+@keyframes mr-skip-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0.4rem, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* --- Reduced motion: a serene ~560 ms crossfade, no canvas, no curtains ---- */
+
+.midnight-reveal.is-reduced {
+  cursor: default;
+  animation: mr-reduced-fade 560ms ease both;
+}
+
+.midnight-reveal.is-reduced .midnight-reveal__curtain,
+.midnight-reveal.is-reduced .midnight-reveal__sheen,
+.midnight-reveal.is-reduced .midnight-reveal__skip,
+.midnight-reveal.is-reduced .midnight-reveal__year-old {
+  display: none;
+}
+
+.midnight-reveal.is-reduced .midnight-reveal__veil {
+  opacity: 1;
+  animation: none;
+}
+
+.midnight-reveal.is-reduced .midnight-reveal__glow {
+  opacity: 0.75;
+  transform: translate3d(-50%, -50%, 0) scale3d(1, 1, 1);
+  animation: none;
+}
+
+.midnight-reveal.is-reduced .midnight-reveal__seam {
+  opacity: 0.85;
+  transform: translate3d(0, -50%, 0) scaleY(1);
+  animation: none;
+}
+
+.midnight-reveal.is-reduced .midnight-reveal__year-new {
+  opacity: 1;
+  transform: none;
+  animation: none;
+}
+
+.midnight-reveal.is-reduced .midnight-reveal__rule {
+  opacity: 0.9;
+  transform: scaleX(1);
+  animation: none;
+}
+
+.midnight-reveal.is-reduced .midnight-reveal__label {
+  opacity: 0.95;
+  transform: none;
+  animation: none;
+}
+
+@keyframes mr-reduced-fade {
+  0% {
+    opacity: 0;
+  }
+  24% {
+    opacity: 1;
+  }
+  52% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
