@@ -31,7 +31,7 @@ export function FeaturePlate({ memory, note, eager = true }: FeaturePlateProps) 
         </div>
         <figcaption className="feature-plate__caption">
           <span className="feature-plate__note">{note}</span>
-          <span className="feature-plate__date">{formatLongDate(memory.date)}</span>
+          {memory.date ? <span className="feature-plate__date">{formatLongDate(memory.date)}</span> : null}
         </figcaption>
       </figure>
 

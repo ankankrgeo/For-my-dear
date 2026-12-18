@@ -31,7 +31,7 @@ test.describe('Midnight threshold and preview states', () => {
     await page.goto('/?preview=true');
     await expect(page.locator('.hero:not(.hero--threshold)')).toBeVisible();
     await expect(page.locator('.hero__cta')).toBeVisible();
-    await expect(page.locator('.memory')).toHaveCount(6);
+    await expect(page.locator('.memory')).toHaveCount(16);
 
     const toggle = page.locator('.site-header .preview-toggle');
     await toggle.click();

@@ -116,10 +116,14 @@ export function MemoryLightbox({ items, index, onIndexChange, onClose }: MemoryL
 
   if (!memory) return null;
 
+  const ambient = memory.ambientColors ?? ['#572c28', '#654327'];
+  const hasStamp = Boolean(memory.date || memory.chapter);
+
   return createPortal(
     <div
       ref={dialogRef}
       className={`lightbox ${closing ? 'is-closing' : ''}`}
+      style={{ '--amb-1': ambient[0], '--amb-2': ambient[1] } as CSSProperties}
       role="dialog"
       aria-modal="true"
       aria-labelledby="lightbox-title"
@@ -128,6 +132,7 @@ export function MemoryLightbox({ items, index, onIndexChange, onClose }: MemoryL
       onTouchEnd={onTouchEnd}
     >
       <div className="lightbox__backdrop" aria-hidden="true" onClick={requestClose} />
+      <div key={memory.id} className="lightbox__glow" aria-hidden="true" />
 
       <div className="lightbox__top">
         <p className="lightbox__counter" aria-hidden="true">
@@ -162,10 +167,16 @@ export function MemoryLightbox({ items, index, onIndexChange, onClose }: MemoryL
         </figure>
 
         <div className="lightbox__meta">
-          <p className="lightbox__stamp">
-            <time dateTime={memory.date}>{formatLongDate(memory.date)}</time>
-            {memory.chapter ? <span className="lightbox__chapter">{memory.chapter}</span> : null}
-          </p>
+          {hasStamp ? (
+            <p className="lightbox__stamp">
+              {memory.date ? <time dateTime={memory.date}>{formatLongDate(memory.date)}</time> : null}
+              {memory.chapter ? (
+                <span className={`lightbox__chapter${memory.date ? '' : ' lightbox__chapter--solo'}`}>
+                  {memory.chapter}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
           <h2 id="lightbox-title" className="lightbox__title">
             {memory.title}
           </h2>

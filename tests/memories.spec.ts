@@ -1,23 +1,27 @@
 import { expect, test, type Page } from '@playwright/test';
 
+const FIRST_TITLE = 'My favorite frame of us';
+const SECOND_TITLE = 'In the Darkness among the light... Only Us';
+
 async function openFirstMemory(page: Page) {
   await page.locator('#memories').scrollIntoViewIfNeeded();
   await page.waitForTimeout(350);
   await page.locator('.memory__open').first().click();
   await expect(page.locator('.lightbox')).toBeVisible();
-  await expect(page.locator('.lightbox__title')).toHaveText('The last chai of 2026');
+  await expect(page.locator('.lightbox__title')).toHaveText(FIRST_TITLE);
 }
 
 test.describe('2026 photo memories', () => {
-  test('authored plates keep mixed ratios and open in a navigable lightbox', async ({ page }, testInfo) => {
+  test('sixteen mixed-ratio photos keep their frames and open in a navigable lightbox', async ({ page }, testInfo) => {
     await page.goto('/?preview=true');
     await page.locator('#memories').scrollIntoViewIfNeeded();
     await page.waitForTimeout(400);
 
-    // Missing real photos fall back to authored engraved plates, never broken images.
-    await expect(page.locator('.memory')).toHaveCount(6);
-    await expect(page.locator('.memory .artwork.is-plate')).toHaveCount(6);
-    await expect(page.locator('.memory .plate')).toHaveCount(6);
+    // All 16 memories are wired with photos; authored plates remain underneath as fallback.
+    await expect(page.locator('.memory')).toHaveCount(16);
+    await expect(page.locator('.memory .artwork__photo')).toHaveCount(16);
+    await expect(page.locator('.memory .artwork.is-plate')).toHaveCount(0);
+    await expect(page.locator('.memory .plate')).toHaveCount(16);
 
     const ratios = await page.locator('.memory .artwork').evaluateAll((els) =>
       els.map((el) => {
@@ -29,12 +33,12 @@ test.describe('2026 photo memories', () => {
 
     await openFirstMemory(page);
     await expect(page.locator('.lightbox__counter')).toContainText('01');
-    await expect(page.locator('.lightbox__counter')).toContainText('06');
+    await expect(page.locator('.lightbox__counter')).toContainText('16');
 
     await page.keyboard.press('ArrowRight');
-    await expect(page.locator('.lightbox__title')).toHaveText('Monsoon, and nowhere to be');
+    await expect(page.locator('.lightbox__title')).toHaveText(SECOND_TITLE);
     await page.keyboard.press('ArrowLeft');
-    await expect(page.locator('.lightbox__title')).toHaveText('The last chai of 2026');
+    await expect(page.locator('.lightbox__title')).toHaveText(FIRST_TITLE);
 
     await page.keyboard.press('Escape');
     await expect(page.locator('.lightbox')).toHaveCount(0);
@@ -46,9 +50,9 @@ test.describe('2026 photo memories', () => {
       await page.locator('.memory__open').first().click();
       await expect(page.locator('.lightbox')).toBeVisible();
       await page.locator('.lightbox__nav--next').click();
-      await expect(page.locator('.lightbox__title')).toHaveText('Monsoon, and nowhere to be');
+      await expect(page.locator('.lightbox__title')).toHaveText(SECOND_TITLE);
       await page.locator('.lightbox__nav--prev').click();
-      await expect(page.locator('.lightbox__title')).toHaveText('The last chai of 2026');
+      await expect(page.locator('.lightbox__title')).toHaveText(FIRST_TITLE);
     }
   });
 
@@ -65,7 +69,7 @@ test.describe('2026 photo memories', () => {
       await page.waitForTimeout(16);
     }
     await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect(page.locator('.lightbox__title')).toHaveText('Monsoon, and nowhere to be');
+    await expect(page.locator('.lightbox__title')).toHaveText(SECOND_TITLE);
 
     // Swipe right returns to the first memory; a tiny vertical drag must not navigate.
     await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 70, y: 420 }] });
@@ -74,7 +78,7 @@ test.describe('2026 photo memories', () => {
       await page.waitForTimeout(16);
     }
     await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect(page.locator('.lightbox__title')).toHaveText('The last chai of 2026');
+    await expect(page.locator('.lightbox__title')).toHaveText(FIRST_TITLE);
 
     await page.locator('.lightbox__close').click();
     await expect(page.locator('.lightbox')).toHaveCount(0);

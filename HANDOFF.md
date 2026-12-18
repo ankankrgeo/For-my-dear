@@ -4,12 +4,12 @@
 
 - Complete, static-hostable single-page keepsake: sealed local-time countdown → midnight curtain → memories zine, voice notes, wax-sealed letter, and locally saved wish. Live at **https://ankankrgeo.github.io/** (GitHub Pages; `main` auto-deploys via `.github/workflows/deploy.yml`). Audio/touch final code: `255b0d9`; the handoff/cleanup commit follows it.
 - Verified green: `npx tsc --noEmit` and `npm run build` (last build: JS ~116 KB gzip, CSS ~23 KB gzip). Full SFX, BGM, voice playback, touch FX, accessibility, mobile ergonomics, and reduced-motion support are already built.
-- **Not content-ready yet:** every caption, transcript, letter paragraph, and name is sample copy, and `public/media/photos/` + `public/media/voicenotes/` contain only `.gitkeep`. Personalization is the only required work before sending the link.
+- **Memories wired:** all 16 `.webp` photos in `public/media/photos/` (lowercase kebab-case) are live in `content.memories.items` with exact ratios, optional dates, pre-extracted `ambientColors`, and the scroll-synced ambient gradient backdrop behind the collage and lightbox. Voice notes/letter/name copy still contain sample text; `public/media/voicenotes/` is still empty.
 
 ## 2. Repo Map
 
 - `src/data/content.ts` — the single source for all copy, memories, voice-note metadata/transcripts, letter, wish wording, media paths, and `bgmUrl`.
-- `public/media/music/` — active BGM `cornfield-chase-master.mp3`; `public/media/photos/` — drop-in photos (currently `.gitkeep` only); `public/media/voicenotes/` — drop-in recordings.
+- `public/media/music/` — active BGM `cornfield-chase-master.mp3`; `public/media/photos/` — 16 lowercase `.webp` memories (mixed ratios, `.gitkeep` alongside); `public/media/voicenotes/` — drop-in recordings.
 - `src/App.tsx`, `src/components/` — threshold/opened state, header, sections, lightbox, letter, wish, audio toggles; `src/components/plates/` holds authored SVG fallback art.
 - `src/audio/` — `soundEngine.ts` (UI SFX), `bgmEngine.ts` (file-only looping BGM player), `voiceEngine.ts` (voice-note player).
 - `src/hooks/` + `src/lib/` — countdown, modal, reduced motion, scroll reveal, sound wiring/ducking, storage keys, time/date helpers.
@@ -23,27 +23,21 @@ All editorial changes live in **`src/data/content.ts`** (`export const content: 
 
 ### Photos — `public/media/photos/`
 
-| File to drop (current default) | `aspect` | `shape` | Grid role |
-|---|---|---|---|
-| `01-last-chai-of-2026.webp` | `4 / 5` | `portrait` | Item 0 = hero/cover plate + first zine card |
-| `02-monsoon-and-nowhere-to-be.webp` | `3 / 2` | `landscape` | wide card |
-| `03-the-long-way-home.webp` | `3 / 4` | `tall` | tall card |
-| `04-sunday-kitchen-no-recipe.webp` | `1 / 1` | `square` | square card |
-| `05-diwali-on-the-balcony.webp` | `4 / 3` | `landscape` | landscape card |
-| `06-the-night-we-talked-until-morning.webp` | `4 / 5` | `portrait` | closing portrait |
+All 16 memories are wired in `content.memories.items` (order matters; item 0 is the hero/cover plate). Files are lowercase kebab-case `.webp`, sized to their exact ratios (`4 / 3` landscape, `3 / 4` tall, `9 / 16` tall, `1 / 1` square). `date` is optional — entries with no date render only their `chapter` with no stray separator dot. Every item carries `ambientColors: [string, string]` sampled from photo pixels and clamped to the dark editorial palette; these drive the GPU-composited dual-layer ambient wash behind the collage (scroll-synced to the most prominent card via a throttled viewport-center check, ~1s opacity crossfade) and the soft glow behind the lightbox image. `prefers-reduced-motion` switches to instant/static tint. The lightbox uses `object-contain` so prints are never cropped.
 
-Recommended: WebP (quality ~80) or JPG, 1200–2000 px long edge, under ~400 KB each. JPG works by changing that memory's `file` to `.jpg`; `src` overrides the full path/URL (set `file: ''`). If cropping changes, update `aspect` and `shape`. Always rewrite `alt` for the real photo.
+Recommended: WebP (quality ~80) or JPG, 1200–2000 px long edge, under ~400 KB each. JPG works by changing that memory's `file` to `.jpg`; `src` overrides the full path/URL (set `file: ''`). If cropping changes, update `aspect`, `shape`, and `ambientColors`. Always rewrite `alt` for the real photo.
 
 ```ts
 interface Memory {
   id: string; title: string;
-  date: string;                 // ISO YYYY-MM-DD, rendered timezone-safe
+  date?: string;                // optional ISO YYYY-MM-DD, rendered timezone-safe
   chapter?: string;             // optional season/tag beside the date
   caption: string; marginNote?: string;
   file: string;                 // filename inside media.photosBase
   src?: string;                 // optional full URL/path override
-  alt: string; aspect: string;  // e.g. '4 / 5'
+  alt: string; aspect: string;  // e.g. '4 / 3', '3 / 4', '9 / 16', '1 / 1'
   shape: 'portrait' | 'tall' | 'square' | 'landscape' | 'panorama';
+  ambientColors?: [string, string]; // sampled/clamped deep editorial colors
   plate: {
     motif: 'chai' | 'rain' | 'road' | 'kitchen' | 'diwali' | 'dawn';
     tone: 'oxblood' | 'moss' | 'ochre' | 'slate' | 'ember' | 'umber';
@@ -52,7 +46,7 @@ interface Memory {
 }
 ```
 
-Edit the six objects in `content.memories.items` (order matters; item 0 is featured). Keep their `id`s stable; `plate` only drives the engraved fallback behind/instead of a real photo.
+Keep `id`s stable; `plate` only drives the engraved fallback painted under every photo.
 
 ### Voice notes — `public/media/voicenotes/`
 
@@ -90,7 +84,7 @@ Fields: `titleLead`, `titleAccent`, `intro`, `prompt`, `label`, `placeholder`, `
 
 Do **not** refactor or edit these during personalization unless explicitly asked:
 
-- **Visual design/layout:** `src/styles/*`, `src/components/*` (including `src/components/plates/*`, `TouchEffects.tsx`), `src/App.tsx`, `src/main.tsx`; specs in `DESIGN.md`, `PRODUCT.md`, `.impeccable/config.json`, `.impeccable/surfaces/home.md`. The visual system is finished and verified.
+- **Visual design/layout:** `src/styles/*`, `src/components/*` (including `src/components/plates/*`, `TouchEffects.tsx`), `src/App.tsx`, `src/main.tsx`; specs in `DESIGN.md`, `PRODUCT.md`, `.impeccable/config.json`, `.impeccable/surfaces/home.md`. The visual system is finished and verified. Two locked exceptions are now part of it: the 16-photo mixed-ratio memories gallery/lightbox (optional dates, `object-contain` print) and the scroll-synced ambient color backdrop (dual-layer opacity crossfade on the collage + soft lightbox glow, reduced-motion aware).
 - **SFX engine:** `src/audio/soundEngine.ts` — A-minor-pentatonic melodic `tap` (cycles A4/C5/E5) and `touch` (steps E5–E6) voices built from sine fundamental + quiet octave/fifth layer through a shared 2 kHz warm low-pass and 110/165 ms filtered stereo micro-delay (wet 0.18, feedback 0.20/0.18); tap/touch attacks 19/26 ms with 25 ms linear landing to exact zero, sources stop +40 ms, per-note cleanup on ended; `hover`/`scrollDetent` are low-passed sine whispers; other patches unchanged. `latencyHint: 'balanced'`, SFX level `0.78`, master `0.82`, limiter `(-8 dB, knee 12, ratio 4, attack 5 ms, release 150 ms)`, 45 ms tap/touch/detent debounce, 6-voice cap.
 - **BGM engine:** `src/audio/bgmEngine.ts` — lean file-only looping MP3 player (procedural synth removed). `HTMLAudioElement` (`loop`, `preload='auto'`, `playsinline`) routes through `MediaElementAudioSourceNode -> GainNode (0.40 max) -> shared music input/master limiter`; if Web Audio routing is unavailable or restricted, playback falls back to direct `audio.volume` with the same fades. First gesture fades in over ~2 s, visibility hide/mute fade out over 0.32 s then pause after 430 ms, voice-note ducking fades to 0 over 0.35 s and returns over ~1.2 s, mute persists via `localStorage`, and `bgmUrl` remains the single track override.
 - **Voice engine + auto-ducking:** `src/audio/voiceEngine.ts`, `src/hooks/useSoundEngine.ts`, `src/components/VoiceCard.tsx`, `WaveformScrubber.tsx`, `SoundToggle.tsx`, `MusicToggle.tsx`. Voice-note playback ducks UI SFX to 0 (~35 ms) and BGM to 0 (350 ms), returning BGM over ~1.2 s; toggles persist in `localStorage`. Do not alter.
