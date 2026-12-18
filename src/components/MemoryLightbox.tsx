@@ -6,7 +6,34 @@ import { useModal } from '../hooks/useModal';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { formatLongDate, pad2 } from '../lib/time';
 import { ArrowLeftIcon, ArrowRightIcon, CloseIcon } from './icons';
-import { MemoryArtwork } from './MemoryArtwork';
+import { MemoryArtwork, getMemorySrc } from './MemoryArtwork';
+
+/**
+ * Backlit ambilight aura: a blurred, slightly saturated duplicate of the photo
+ * sits behind the mounted print so every edge glows with that side's colors.
+ * Fake feathered ambientColors gradient only shows before load / on error.
+ */
+function LightboxAura({ memory }: { memory: Memory }) {
+  const src = getMemorySrc(memory);
+  const [state, setState] = useState<'loading' | 'loaded' | 'failed'>(src ? 'loading' : 'failed');
+
+  return (
+    <div className={`lightbox__aura${state === 'loaded' ? ' is-photo' : ''}`} aria-hidden="true">
+      <span className="lightbox__aura-fallback" />
+      {src ? (
+        <img
+          className="lightbox__aura-photo"
+          src={src}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          onLoad={() => setState('loaded')}
+          onError={() => setState('failed')}
+        />
+      ) : null}
+    </div>
+  );
+}
 
 interface MemoryLightboxProps {
   items: Memory[];
@@ -132,7 +159,6 @@ export function MemoryLightbox({ items, index, onIndexChange, onClose }: MemoryL
       onTouchEnd={onTouchEnd}
     >
       <div className="lightbox__backdrop" aria-hidden="true" onClick={requestClose} />
-      <div key={memory.id} className="lightbox__glow" aria-hidden="true" />
 
       <div className="lightbox__top">
         <p className="lightbox__counter" aria-hidden="true">
@@ -159,8 +185,11 @@ export function MemoryLightbox({ items, index, onIndexChange, onClose }: MemoryL
       >
         <figure className="lightbox__figure">
           <div className="lightbox__stack">
-            <div className="lightbox__mat">
-              <MemoryArtwork memory={memory} eager />
+            <div className="lightbox__frame">
+              <LightboxAura memory={memory} />
+              <div className="lightbox__mat">
+                <MemoryArtwork memory={memory} eager />
+              </div>
             </div>
             {memory.marginNote ? <figcaption className="lightbox__margin-note">{memory.marginNote}</figcaption> : null}
           </div>
