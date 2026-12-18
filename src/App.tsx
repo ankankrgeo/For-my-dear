@@ -64,16 +64,23 @@ export default function App() {
   const timeReached = arrived || countdown.past;
   const unlocked = forced === 'unlocked' || (forced === null && timeReached);
 
-  useSoundscape(unlocked);
+  const [reveal, setReveal] = useState<boolean>(() => boot.unseenAfterMidnight);
+  const [heroEntering, setHeroEntering] = useState(false);
+  // Holds the sealed view behind the opaque velvet veil so Opened can swap
+  // silently behind closed curtains, then lift as the panels part.
+  const [revealSealed, setRevealSealed] = useState<boolean>(() => boot.unseenAfterMidnight);
+  const revealCrashGuard = useRef<number | null>(null);
+
+  const keepSealed = reveal && revealSealed;
+  const keepUnlocked = unlocked && !keepSealed;
+
+  useSoundscape(keepUnlocked);
 
   // Quietly warm the memory photos after first paint; never blocks render.
   useEffect(() => {
     const cancelPreload = preloadMemoryImages(content.memories.items);
     return cancelPreload;
   }, []);
-
-  const [reveal, setReveal] = useState<boolean>(() => boot.unseenAfterMidnight);
-  const [heroEntering, setHeroEntering] = useState(false);
 
   // Persist the seen flag as soon as the first post-midnight reveal arms, so a
   // refresh mid-ceremony opens straight into the keepsake.
@@ -83,6 +90,19 @@ export default function App() {
 
   const wasTimeReached = useRef(timeReached);
 
+  const armReveal = useCallback(() => {
+    setRevealSealed(true);
+    setHeroEntering(false);
+    window.scrollTo(0, 0);
+    setReveal(true);
+  }, []);
+
+  const clearRevealArm = useCallback(() => {
+    setRevealSealed(false);
+    setReveal(false);
+    setHeroEntering(false);
+  }, []);
+
   // Live midnight crossing: arm the reveal in the same frame as the state flip.
   useLayoutEffect(() => {
     const was = wasTimeReached.current;
@@ -90,10 +110,8 @@ export default function App() {
     if (was || !timeReached || forced !== null) return;
     writeMidnightSeen();
     haptic([10, 28, 12]);
-    window.scrollTo(0, 0);
-    setHeroEntering(false);
-    setReveal(true);
-  }, [timeReached, forced]);
+    armReveal();
+  }, [timeReached, forced, armReveal]);
 
   const featuredMemory = content.memories.items[0];
 
@@ -102,8 +120,7 @@ export default function App() {
       // Opened → Sealed stays instant and clean.
       soundEngine.play('close');
       haptic(6);
-      setReveal(false);
-      setHeroEntering(false);
+      clearRevealArm();
       setForced('locked');
       syncPreviewParam(false);
       window.scrollTo(0, 0);
@@ -115,26 +132,47 @@ export default function App() {
     haptic(6);
     setForced('unlocked');
     syncPreviewParam(true);
-    setHeroEntering(false);
-    window.scrollTo(0, 0);
-    setReveal(true);
-  }, [unlocked]);
+    armReveal();
+  }, [unlocked, armReveal, clearRevealArm]);
 
   const handleOpenNow = useCallback(() => {
     haptic([10, 28, 12]);
     writeMidnightSeen();
     setForced(null);
     syncPreviewParam(false);
-    setHeroEntering(false);
-    window.scrollTo(0, 0);
-    setReveal(true);
-  }, []);
+    armReveal();
+  }, [armReveal]);
 
-  const handleRevealLift = useCallback(() => setHeroEntering(true), []);
-  const handleRevealDone = useCallback(() => {
-    setReveal(false);
-    setHeroEntering(false);
+  // Act I, 350 ms: the veil is opaque; reveal Opened behind it.
+  const handleRevealSeal = useCallback(() => setRevealSealed(false), []);
+  // Act III: hero arrives with the light as the velvet parts.
+  const handleRevealLift = useCallback(() => {
+    setRevealSealed(false);
+    setHeroEntering(true);
   }, []);
+  const handleRevealDone = useCallback(() => {
+    clearRevealArm();
+    if (revealCrashGuard.current !== null) {
+      window.clearTimeout(revealCrashGuard.current);
+      revealCrashGuard.current = null;
+    }
+  }, [clearRevealArm]);
+
+  // Safety net: if the reveal overlay ever throws out of the error boundary,
+  // the hero must still surface instead of staying hidden behind the veil state.
+  useEffect(() => {
+    if (!reveal) return;
+    revealCrashGuard.current = window.setTimeout(() => {
+      revealCrashGuard.current = null;
+      setRevealSealed(false);
+    }, 5600);
+    return () => {
+      if (revealCrashGuard.current !== null) {
+        window.clearTimeout(revealCrashGuard.current);
+        revealCrashGuard.current = null;
+      }
+    };
+  }, [reveal]);
 
   const remainingMs = arrived ? 0 : countdown.remainingMs;
 
@@ -147,10 +185,10 @@ export default function App() {
           {content.ui.skipToContent}
         </a>
 
-        <SiteHeader unlocked={unlocked} onTogglePreview={handleTogglePreview} />
+        <SiteHeader unlocked={keepUnlocked} onTogglePreview={handleTogglePreview} />
 
         <main id="main-content" tabIndex={-1}>
-          {unlocked ? (
+          {keepUnlocked ? (
             <ExperienceView featuredMemory={featuredMemory} celebrating={heroEntering} />
           ) : (
             <ThresholdView
@@ -162,10 +200,12 @@ export default function App() {
           )}
         </main>
 
-        {unlocked ? <Footer unlocked onTogglePreview={handleTogglePreview} /> : null}
+        {keepUnlocked ? <Footer unlocked onTogglePreview={handleTogglePreview} /> : null}
       </div>
 
-      {reveal ? <MidnightReveal onLift={handleRevealLift} onDone={handleRevealDone} /> : null}
+      {reveal ? (
+        <MidnightReveal onSeal={handleRevealSeal} onLift={handleRevealLift} onDone={handleRevealDone} />
+      ) : null}
       <TouchEffects />
     </div>
   );

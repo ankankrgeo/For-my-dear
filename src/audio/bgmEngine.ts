@@ -11,6 +11,9 @@ const FADE_IN_RESTORE_SECONDS = 1.2;
 const FADE_IN_UNMUTE_SECONDS = 1.2;
 const FADE_OUT_DUCK_SECONDS = 0.35;
 const FADE_OUT_STOP_SECONDS = 0.32;
+const FADE_OUT_REVEAL_SECONDS = 0.35;
+const FADE_IN_REVEAL_SECONDS = 1.5;
+const REVEAL_DUCK_RATIO = 0.13;
 const FALLBACK_RAMP_INTERVAL_MS = 16;
 
 type FadeInKind = 'gesture' | 'restore' | 'show' | 'unmute';
@@ -55,6 +58,7 @@ export class BgmEngine {
   private muted = readMusicMuted();
   private listeners = new Set<() => void>();
   private duckSources = new Set<string>();
+  private revealDucked = false;
 
   private stopTimer = 0;
 
@@ -148,7 +152,29 @@ export class BgmEngine {
     if (!this.started || this.muted || this.hidden) return;
     this.clearStopTimer();
     if (!this.startPlayback()) return;
-    this.fadeIn('restore');
+    this.applyPlaybackGain('restore');
+  }
+
+  /**
+   * Holds the music down at ~13% of its active level while the midnight reveal
+   * plays, then swells it back to full level over 1.5s as the velvet parts.
+   * Mute and voice ducking still win: the effective target stays at zero.
+   */
+  setRevealDuck(active: boolean): void {
+    if (this.revealDucked === active) return;
+    this.revealDucked = active;
+
+    if (!this.started || this.muted || this.hidden || this.duckSources.size > 0 || !this.playing) {
+      return;
+    }
+
+    if (active) {
+      this.rampLevel(this.revealTargetLevel(), FADE_OUT_REVEAL_SECONDS);
+      return;
+    }
+
+    this.clearStopTimer();
+    this.rampLevel(this.revealTargetLevel(), FADE_IN_REVEAL_SECONDS);
   }
 
   /* ------------------------------- graph --------------------------------- */
@@ -297,6 +323,10 @@ export class BgmEngine {
 
   /* ------------------------------- fades --------------------------------- */
 
+  private revealTargetLevel(): number {
+    return this.revealDucked ? BGM_LEVEL * REVEAL_DUCK_RATIO : BGM_LEVEL;
+  }
+
   private fadeIn(kind: FadeInKind): void {
     this.rampLevel(BGM_LEVEL, FADE_IN_SECONDS[kind]);
   }
@@ -308,8 +338,15 @@ export class BgmEngine {
 
   private applyPlaybackGain(kind: FadeInKind): void {
     if (!this.playing) return;
-    if (this.duckSources.size > 0) this.fadeOut('duck');
-    else this.fadeIn(kind);
+    if (this.duckSources.size > 0) {
+      this.fadeOut('duck');
+      return;
+    }
+    if (this.revealDucked) {
+      this.rampLevel(this.revealTargetLevel(), FADE_OUT_REVEAL_SECONDS);
+      return;
+    }
+    this.fadeIn(kind);
   }
 
   private rampLevel(target: number, seconds: number): void {

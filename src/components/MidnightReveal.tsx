@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { bgmEngine } from '../audio/bgmEngine';
 import { soundEngine } from '../audio/soundEngine';
 import { content } from '../data/content';
 import { useModal } from '../hooks/useModal';
@@ -7,6 +8,8 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 import { NEW_YEAR_TARGET } from '../lib/time';
 
 interface MidnightRevealProps {
+  /** Fired once the dark backdrop is fully opaque; the underlying page swaps to Opened behind it. */
+  onSeal?: () => void;
   /** Fired as the velvet parts, so the keepsake hero arrives with the light. */
   onLift?: () => void;
   /** Fired once the reveal has settled or been skipped; the overlay unmounts. */
@@ -14,24 +17,28 @@ interface MidnightRevealProps {
 }
 
 /* Timeline (ms from mount). Mirrors the keyframe delays in midnight.css. */
-const REVEAL_LIFT_MS = 1850;
-const REVEAL_CUE_MS = 1020;
-const REVEAL_TOTAL_MS = 3550;
-const REVEAL_FAILSAFE_MS = 4500;
+const REVEAL_SEAL_MS = 350;
+const REVEAL_LIFT_MS = 2350;
+const REVEAL_TOTAL_MS = 4250;
+const REVEAL_FAILSAFE_MS = 5500;
 const REDUCED_LIFT_MS = 120;
 const REDUCED_TOTAL_MS = 560;
 
-/* Single-canvas motes. Everything is preallocated; no per-frame allocations. */
+/* Single-canvas motes: two pre-rendered sprites, no per-frame allocations. */
 const MOBILE_BREAKPOINT = 768;
-const MOTE_COUNT_MOBILE = 36;
-const MOTE_COUNT_DESKTOP = 54;
-const MOTE_SPRITE_SIZE = 32;
+const MOTE_COUNT_MOBILE = 48;
+const MOTE_COUNT_DESKTOP = 70;
+const BOKEH_SHARE = 0.58;
+const BOKEH_SPRITE_SIZE = 32;
+const GLINT_SPRITE_SIZE = 24;
 const MAX_FRAME_DELTA_MS = 50;
-const MOTE_FADE_IN_START = 520;
-const MOTE_FADE_IN_END = 1400;
-const MOTE_FADE_OUT_START = 2820;
-const MOTE_FADE_OUT_END = 3460;
-const MOTE_STOP_MS = 3480;
+const MOTE_FADE_IN_START = 260;
+const MOTE_FADE_IN_END = 1500;
+const MOTE_BLOOM_START = 1550;
+const MOTE_BLOOM_END = 2450;
+const MOTE_FADE_OUT_START = 3700;
+const MOTE_FADE_OUT_END = 4200;
+const MOTE_STOP_MS = 4210;
 
 interface Mote {
   baseX: number;
@@ -44,6 +51,16 @@ interface Mote {
   phase: number;
   twinkleSpeed: number;
   alpha: number;
+  layer: 0 | 1;
+  dirX: number;
+  dirY: number;
+  bloomDistance: number;
+}
+
+interface Palette {
+  core: [number, number, number];
+  gold: [number, number, number];
+  deep: [number, number, number];
 }
 
 type Rgb = [number, number, number];
@@ -56,21 +73,7 @@ function parseHex(value: string, fallback: Rgb): Rgb {
   return [(parsed >> 16) & 255, (parsed >> 8) & 255, parsed & 255];
 }
 
-function smoothStep(edge0: number, edge1: number, x: number): number {
-  if (x <= edge0) return 0;
-  if (x >= edge1) return 1;
-  const t = (x - edge0) / (edge1 - edge0);
-  return t * t * (3 - 2 * t);
-}
-
-/** One 32×32 champagne-gold glow stamp, painted a single time per reveal. */
-function buildMoteSprite(): HTMLCanvasElement {
-  const sprite = document.createElement('canvas');
-  sprite.width = MOTE_SPRITE_SIZE;
-  sprite.height = MOTE_SPRITE_SIZE;
-  const sctx = sprite.getContext('2d');
-  if (!sctx) return sprite;
-
+function readPalette(): Palette {
   let core: Rgb = [255, 244, 218];
   let gold: Rgb = [237, 210, 154];
   let deep: Rgb = [214, 176, 109];
@@ -82,47 +85,121 @@ function buildMoteSprite(): HTMLCanvasElement {
   } catch {
     // Fall back to the keepsake palette if computed styles are restricted.
   }
+  return { core, gold, deep };
+}
 
-  const half = MOTE_SPRITE_SIZE / 2;
+function smoothStep(edge0: number, edge1: number, x: number): number {
+  if (x <= edge0) return 0;
+  if (x >= edge1) return 1;
+  const t = (x - edge0) / (edge1 - edge0);
+  return t * t * (3 - 2 * t);
+}
+
+/** 32×32 soft warm champagne bokeh orb, painted once per reveal. */
+function buildBokehSprite(palette: Palette): HTMLCanvasElement {
+  const sprite = document.createElement('canvas');
+  sprite.width = BOKEH_SPRITE_SIZE;
+  sprite.height = BOKEH_SPRITE_SIZE;
+  const sctx = sprite.getContext('2d');
+  if (!sctx) return sprite;
+
+  const half = BOKEH_SPRITE_SIZE / 2;
+  const { core, gold, deep } = palette;
   const gradient = sctx.createRadialGradient(half, half, 0, half, half, half);
-  gradient.addColorStop(0, `rgba(${core[0]}, ${core[1]}, ${core[2]}, 1)`);
-  gradient.addColorStop(0.22, `rgba(${gold[0]}, ${gold[1]}, ${gold[2]}, 0.72)`);
-  gradient.addColorStop(0.52, `rgba(${deep[0]}, ${deep[1]}, ${deep[2]}, 0.2)`);
+  gradient.addColorStop(0, `rgba(${core[0]}, ${core[1]}, ${core[2]}, 0.82)`);
+  gradient.addColorStop(0.28, `rgba(${gold[0]}, ${gold[1]}, ${gold[2]}, 0.46)`);
+  gradient.addColorStop(0.58, `rgba(${deep[0]}, ${deep[1]}, ${deep[2]}, 0.14)`);
   gradient.addColorStop(1, `rgba(${deep[0]}, ${deep[1]}, ${deep[2]}, 0)`);
   sctx.fillStyle = gradient;
-  sctx.fillRect(0, 0, MOTE_SPRITE_SIZE, MOTE_SPRITE_SIZE);
+  sctx.fillRect(0, 0, BOKEH_SPRITE_SIZE, BOKEH_SPRITE_SIZE);
+  return sprite;
+}
+
+/** 24×24 delicate 4-point warm gold glint star, painted once per reveal. */
+function buildGlintSprite(palette: Palette): HTMLCanvasElement {
+  const sprite = document.createElement('canvas');
+  sprite.width = GLINT_SPRITE_SIZE;
+  sprite.height = GLINT_SPRITE_SIZE;
+  const sctx = sprite.getContext('2d');
+  if (!sctx) return sprite;
+
+  const half = GLINT_SPRITE_SIZE / 2;
+  const { core, gold, deep } = palette;
+  const gradient = sctx.createRadialGradient(half, half, 0, half, half, half);
+  gradient.addColorStop(0, `rgba(${core[0]}, ${core[1]}, ${core[2]}, 1)`);
+  gradient.addColorStop(0.24, `rgba(${gold[0]}, ${gold[1]}, ${gold[2]}, 0.86)`);
+  gradient.addColorStop(0.58, `rgba(${deep[0]}, ${deep[1]}, ${deep[2]}, 0.22)`);
+  gradient.addColorStop(1, `rgba(${deep[0]}, ${deep[1]}, ${deep[2]}, 0)`);
+
+  sctx.fillStyle = gradient;
+  sctx.beginPath();
+  const outer = half * 0.96;
+  const inner = half * 0.12;
+  for (let i = 0; i < 8; i += 1) {
+    const angle = -Math.PI / 2 + (i * Math.PI) / 4;
+    const radius = i % 2 === 0 ? outer : inner;
+    const px = half + Math.cos(angle) * radius;
+    const py = half + Math.sin(angle) * radius;
+    if (i === 0) sctx.moveTo(px, py);
+    else sctx.lineTo(px, py);
+  }
+  sctx.closePath();
+  sctx.fill();
+
+  sctx.fillStyle = `rgba(${core[0]}, ${core[1]}, ${core[2]}, 0.9)`;
+  sctx.beginPath();
+  sctx.arc(half, half, half * 0.16, 0, Math.PI * 2);
+  sctx.fill();
   return sprite;
 }
 
 /**
  * "The Unsealing of 2027": a darkroom/editorial midnight reveal.
- * Act I   — obsidian velvet settles, a gold hairline draws, a warm glow blooms.
- * Act II  — 2026 dissolves into 2027 with a foil sheen and rising candlelight motes.
- * Act III — two velvet panels part over a restrained keepsake hero entrance.
- * Act IV  — motes fade, rAF stops, canvas memory releases, overlay unmounts.
+ * Act I   — obsidian velvet veils the viewport (opacity 0→1 in 320 ms), the
+ *           page flips to Opened behind it, and an A · R monogram ring glows
+ *           inside a candlelit halo as twin split hairlines draw outward.
+ * Act II  — the ring dissolves, 2026 drifts up, 2027 rises with an in-glyph
+ *           liquid-gold foil sweep, rules open, and stardust blooms gently.
+ * Act III — BGM swells back, Skip fades out, velvet panels part over golden
+ *           light spill and the keepsake hero settles in.
+ * Act IV  — the last motes drift and the canvas fades to zero, then teardown.
  *
- * Every animated CSS property is transform or opacity. The canvas sprites are
- * capped by DPR and count, pre-rendered once, and torn down in ~3.5 s.
+ * Every animated CSS property is transform or opacity (plus in-glyph foil
+ * background-position). Canvas sprites are pre-rendered once, DPR-capped, and
+ * the rAF loop is allocation-free.
  */
-export function MidnightReveal({ onLift, onDone }: MidnightRevealProps) {
+export function MidnightReveal({ onSeal, onLift, onDone }: MidnightRevealProps) {
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const reducedMotion = useReducedMotion();
   const timers = useRef<number[]>([]);
   const finished = useRef(false);
   const lifted = useRef(false);
+  const sealed = useRef(false);
+  const onSealRef = useRef(onSeal);
   const onLiftRef = useRef(onLift);
   const onDoneRef = useRef(onDone);
+  onSealRef.current = onSeal;
   onLiftRef.current = onLift;
   onDoneRef.current = onDone;
 
   const fromYear = String(new Date(NEW_YEAR_TARGET - 1).getFullYear());
   const toYear = content.people.year || String(new Date(NEW_YEAR_TARGET).getFullYear());
   const greeting = `${content.hero.titleLines.join(' ').replace(/[,\s]+$/, '')} · ${content.people.to}`;
+  const dateLine = content.hero.dateStamp;
+  const fromInitial = content.people.from.trim().charAt(0).toUpperCase() || 'A';
+  const toInitial = content.people.to.trim().charAt(0).toUpperCase() || 'R';
+  const monogram = `${fromInitial} · ${toInitial}`;
 
   const clearTimers = useCallback(() => {
     timers.current.forEach((timer) => window.clearTimeout(timer));
     timers.current = [];
+  }, []);
+
+  const seal = useCallback(() => {
+    if (sealed.current) return;
+    sealed.current = true;
+    onSealRef.current?.();
   }, []);
 
   const lift = useCallback(() => {
@@ -131,38 +208,58 @@ export function MidnightReveal({ onLift, onDone }: MidnightRevealProps) {
     onLiftRef.current?.();
   }, []);
 
+  const releaseRevealDuck = useCallback(() => {
+    try {
+      bgmEngine.setRevealDuck(false);
+    } catch {
+      // Ducking release is best-effort and must never block teardown.
+    }
+  }, []);
+
   const finish = useCallback(() => {
     if (finished.current) return;
     finished.current = true;
     clearTimers();
+    releaseRevealDuck();
+    seal();
     lift();
     onDoneRef.current();
-  }, [clearTimers, lift]);
+  }, [clearTimers, releaseRevealDuck, seal, lift]);
 
   const skip = useCallback(() => finish(), [finish]);
 
-  // Choreography clock: lift at Act III, cue at Act II, settle by 3.55 s,
-  // plus an unconditional fail-safe so the overlay can never stay stuck.
+  // Choreography clock: seal behind the opaque veil at 350 ms, BGM duck release
+  // + hero lift at Act III (2.35 s), settle at 4.25 s, unconditional 5.5 s
+  // fail-safe, and a guaranteed duck release on skip, hidden tabs, or unmount.
   useEffect(() => {
     finished.current = false;
     lifted.current = false;
+    sealed.current = false;
     clearTimers();
 
-    const liftAt = reducedMotion ? REDUCED_LIFT_MS : REVEAL_LIFT_MS;
     const totalMs = reducedMotion ? REDUCED_TOTAL_MS : REVEAL_TOTAL_MS;
+    const liftAt = reducedMotion ? REDUCED_LIFT_MS : REVEAL_LIFT_MS;
+
+    if (reducedMotion) {
+      seal();
+    } else {
+      timers.current.push(window.setTimeout(seal, REVEAL_SEAL_MS));
+      try {
+        bgmEngine.setRevealDuck(true);
+      } catch {
+        // Music ducking is optional; the ceremony still runs.
+      }
+      try {
+        soundEngine.playMidnightReveal();
+      } catch {
+        // Audio is optional; the reveal stays silent if the context is locked.
+      }
+    }
 
     timers.current.push(window.setTimeout(lift, liftAt));
 
     if (!reducedMotion) {
-      timers.current.push(
-        window.setTimeout(() => {
-          try {
-            soundEngine.playMidnightReveal();
-          } catch {
-            // Audio is optional; the reveal stays silent if the context is locked.
-          }
-        }, REVEAL_CUE_MS),
-      );
+      timers.current.push(window.setTimeout(releaseRevealDuck, REVEAL_LIFT_MS));
     }
 
     timers.current.push(window.setTimeout(finish, totalMs));
@@ -178,10 +275,11 @@ export function MidnightReveal({ onLift, onDone }: MidnightRevealProps) {
     return () => {
       clearTimers();
       document.removeEventListener('visibilitychange', onVisibility);
+      releaseRevealDuck();
     };
-  }, [reducedMotion, clearTimers, lift, finish]);
+  }, [reducedMotion, clearTimers, releaseRevealDuck, seal, lift, finish]);
 
-  // Zero-allocation single-canvas motes. Skipped entirely under reduced motion.
+  // Zero-allocation single-canvas stardust. Skipped entirely under reduced motion.
   useEffect(() => {
     if (reducedMotion) return;
     const canvas = canvasRef.current;
@@ -196,27 +294,46 @@ export function MidnightReveal({ onLift, onDone }: MidnightRevealProps) {
     canvas.height = Math.round(vh * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const sprite = buildMoteSprite();
+    const palette = readPalette();
+    const bokehSprite = buildBokehSprite(palette);
+    const glintSprite = buildGlintSprite(palette);
+
     const isMobile = vw < MOBILE_BREAKPOINT;
     const moteCount = isMobile ? MOTE_COUNT_MOBILE : MOTE_COUNT_DESKTOP;
+    const bokehCount = Math.round(moteCount * BOKEH_SHARE);
     const centerX = vw / 2;
-    const seamSpread = Math.min(vw * 0.46, 460);
-    const sizeScale = isMobile ? 0.86 : 1;
+    const centerY = vh / 2;
+    const spreadX = vw * 0.56;
+    const sizeScale = isMobile ? 0.78 : 1;
+    const bloomScale = isMobile ? 0.72 : 1;
 
     const motes: Mote[] = new Array(moteCount);
     for (let i = 0; i < moteCount; i += 1) {
-      const baseX = centerX + (Math.random() + Math.random() - 1) * seamSpread;
+      const layer: 0 | 1 = i < bokehCount ? 0 : 1;
+      const baseX = centerX + (Math.random() + Math.random() - 1) * spreadX;
+      const y = vh * (0.03 + Math.random() * 1.04);
+      const size =
+        layer === 0 ? (12 + Math.random() * 13) * sizeScale : (7 + Math.random() * 8) * sizeScale;
+      const dx = (baseX - centerX) / Math.max(1, vw);
+      const dy = (y - centerY) / Math.max(1, vh);
+      const len = Math.hypot(dx, dy) || 1;
+      const jitter = (Math.random() - 0.5) * 0.35;
       motes[i] = {
         baseX,
         x: baseX,
-        y: vh * (0.04 + Math.random() * 1.02),
-        size: (5 + Math.random() * 9) * sizeScale,
-        rise: 12 + Math.random() * 26,
-        sway: 6 + Math.random() * 24,
-        swaySpeed: 0.35 + Math.random() * 0.65,
+        y,
+        size,
+        rise: layer === 0 ? 9 + Math.random() * 12 : 16 + Math.random() * 20,
+        sway: layer === 0 ? 10 + Math.random() * 22 : 8 + Math.random() * 18,
+        swaySpeed: 0.3 + Math.random() * 0.6,
         phase: Math.random() * Math.PI * 2,
-        twinkleSpeed: 0.8 + Math.random() * 1.5,
-        alpha: 0.24 + Math.random() * 0.46,
+        twinkleSpeed: layer === 0 ? 0.4 + Math.random() * 0.7 : 1.1 + Math.random() * 1.5,
+        alpha: layer === 0 ? 0.14 + Math.random() * 0.18 : 0.34 + Math.random() * 0.34,
+        layer,
+        dirX: dx / len + jitter,
+        dirY: dy / len - jitter * 0.5,
+        bloomDistance:
+          (layer === 0 ? 16 + Math.random() * 34 : 22 + Math.random() * 46) * bloomScale,
       };
     }
 
@@ -238,6 +355,10 @@ export function MidnightReveal({ onLift, onDone }: MidnightRevealProps) {
 
     const draw = (ts: number) => {
       if (!running) return;
+      if (document.visibilityState === 'hidden') {
+        stopAndRelease();
+        return;
+      }
       const elapsed = ts - start;
       const dt = Math.min(Math.max(0, ts - lastTs), MAX_FRAME_DELTA_MS);
       lastTs = ts;
@@ -249,25 +370,30 @@ export function MidnightReveal({ onLift, onDone }: MidnightRevealProps) {
       }
 
       const age = elapsed / 1000;
+      const step = dt / 1000;
       const fadeIn = smoothStep(MOTE_FADE_IN_START, MOTE_FADE_IN_END, elapsed);
       const fadeOut = 1 - smoothStep(MOTE_FADE_OUT_START, MOTE_FADE_OUT_END, elapsed);
       const envelope = fadeIn * fadeOut;
+      const bloom = smoothStep(MOTE_BLOOM_START, MOTE_BLOOM_END, elapsed);
 
       ctx.clearRect(0, 0, vw, vh);
       if (envelope > 0.002) {
-        const step = dt / 1000;
         for (let i = 0; i < moteCount; i += 1) {
           const mote = motes[i];
-          mote.y -= mote.rise * step;
-          if (mote.y < -18) {
-            mote.y = vh + 18;
-            mote.baseX = centerX + (Math.random() + Math.random() - 1) * seamSpread;
+          mote.y -= mote.rise * (1 + bloom * 0.35) * step;
+          if (mote.y < -24) {
+            mote.y = vh + 24;
+            mote.baseX = centerX + (Math.random() + Math.random() - 1) * spreadX;
           }
           mote.x = mote.baseX + Math.sin(age * mote.swaySpeed + mote.phase) * mote.sway;
-          const twinkle = 0.62 + 0.38 * Math.sin(age * mote.twinkleSpeed + mote.phase);
+          const driftX = mote.dirX * mote.bloomDistance * bloom;
+          const driftY = mote.dirY * mote.bloomDistance * bloom;
+          const twinkle = 0.6 + 0.4 * Math.sin(age * mote.twinkleSpeed + mote.phase);
+          const size = mote.size * (1 + bloom * (mote.layer === 1 ? 0.16 : 0.1));
+          const sprite = mote.layer === 1 ? glintSprite : bokehSprite;
+          const half = size * 0.5;
           ctx.globalAlpha = mote.alpha * twinkle * envelope;
-          const half = mote.size * 0.5;
-          ctx.drawImage(sprite, mote.x - half, mote.y - half, mote.size, mote.size);
+          ctx.drawImage(sprite, mote.x + driftX - half, mote.y + driftY - half, size, size);
         }
         ctx.globalAlpha = 1;
       }
@@ -300,27 +426,39 @@ export function MidnightReveal({ onLift, onDone }: MidnightRevealProps) {
       onClick={skip}
     >
       <div className="midnight-reveal__veil" aria-hidden="true" />
-      <div className="midnight-reveal__glow" aria-hidden="true" />
 
       <div className="midnight-reveal__curtain midnight-reveal__curtain--left" aria-hidden="true" />
       <div className="midnight-reveal__curtain midnight-reveal__curtain--right" aria-hidden="true" />
 
-      <span className="midnight-reveal__seam" aria-hidden="true" />
+      <div className="midnight-reveal__glow" aria-hidden="true" />
+      <div className="midnight-reveal__spill" aria-hidden="true" />
+
+      <span className="midnight-reveal__meridian midnight-reveal__meridian--top" aria-hidden="true" />
+      <span className="midnight-reveal__meridian midnight-reveal__meridian--bottom" aria-hidden="true" />
 
       {!reducedMotion ? (
         <canvas ref={canvasRef} className="midnight-reveal__motes" aria-hidden="true" />
       ) : null}
 
+      <div className="midnight-reveal__emblem" aria-hidden="true">
+        <span className="midnight-reveal__emblem-ring">
+          <span className="midnight-reveal__emblem-mono">{monogram}</span>
+        </span>
+      </div>
+
       <div className="midnight-reveal__stage">
         <div className="midnight-reveal__year-frame" aria-hidden="true">
           <span className="midnight-reveal__year-old">{fromYear}</span>
           <span className="midnight-reveal__year-new">{toYear}</span>
-          <span className="midnight-reveal__sheen" />
         </div>
         <span className="midnight-reveal__rule" aria-hidden="true" />
         <p className="midnight-reveal__label" aria-hidden="true">
           {greeting}
         </p>
+        <p className="midnight-reveal__date" aria-hidden="true">
+          {dateLine}
+        </p>
+        <span className="midnight-reveal__rule midnight-reveal__rule--lower" aria-hidden="true" />
         <span className="sr-only" role="status" aria-live="assertive" aria-atomic="true">
           {`${fromYear} → ${toYear}. ${content.threshold.midnightLead} ${content.threshold.midnightName} ${content.threshold.midnightSubline}`}
         </span>
