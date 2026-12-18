@@ -13,8 +13,10 @@ const FADE_OUT_DUCK_SECONDS = 0.35;
 const FADE_OUT_STOP_SECONDS = 0.32;
 const FADE_OUT_REVEAL_SECONDS = 0.35;
 const FADE_IN_REVEAL_SECONDS = 1.5;
-const REVEAL_DUCK_RATIO = 0.13;
-const FALLBACK_RAMP_INTERVAL_MS = 16;
+const REVEAL_DUCK_RATIO = 0.15;
+const REVEAL_DUCK_TIME_CONSTANT = 0.12;
+const REVEAL_SWELL_TIME_CONSTANT = 0.45;
+const MIN_TIME_CONSTANT = 0.02;
 
 type FadeInKind = 'gesture' | 'restore' | 'show' | 'unmute';
 type FadeOutKind = 'duck' | 'mute' | 'hide';
@@ -63,11 +65,11 @@ export class BgmEngine {
   private stopTimer = 0;
 
   private fallbackLevel = 0;
-  private fallbackRampTimer = 0;
+  private fallbackRampFrame = 0;
   private fallbackRampStartAt = 0;
   private fallbackRampStartLevel = 0;
   private fallbackRampTarget = 0;
-  private fallbackRampDurationMs = 0;
+  private fallbackRampTau = MIN_TIME_CONSTANT;
 
   constructor(fileUrl = '') {
     this.fileUrl = fileUrl.trim();
@@ -169,12 +171,20 @@ export class BgmEngine {
     }
 
     if (active) {
-      this.rampLevel(this.revealTargetLevel(), FADE_OUT_REVEAL_SECONDS);
+      this.rampLevel(
+        this.revealTargetLevel(),
+        FADE_OUT_REVEAL_SECONDS,
+        REVEAL_DUCK_TIME_CONSTANT,
+      );
       return;
     }
 
     this.clearStopTimer();
-    this.rampLevel(this.revealTargetLevel(), FADE_IN_REVEAL_SECONDS);
+    this.rampLevel(
+      this.revealTargetLevel(),
+      FADE_IN_REVEAL_SECONDS,
+      REVEAL_SWELL_TIME_CONSTANT,
+    );
   }
 
   /* ------------------------------- graph --------------------------------- */
@@ -343,22 +353,30 @@ export class BgmEngine {
       return;
     }
     if (this.revealDucked) {
-      this.rampLevel(this.revealTargetLevel(), FADE_OUT_REVEAL_SECONDS);
+      this.rampLevel(
+        this.revealTargetLevel(),
+        FADE_OUT_REVEAL_SECONDS,
+        REVEAL_DUCK_TIME_CONSTANT,
+      );
       return;
     }
     this.fadeIn(kind);
   }
 
-  private rampLevel(target: number, seconds: number): void {
+  private rampLevel(target: number, seconds: number, timeConstant?: number): void {
     const safeTarget = clamp(target, 0, 1);
     if (this.routed && this.ctx && this.bgmGain) {
-      this.rampGain(safeTarget, seconds);
+      this.rampGain(safeTarget, seconds, timeConstant);
       return;
     }
-    this.rampFallback(safeTarget, seconds);
+    this.rampFallback(safeTarget, seconds, timeConstant);
   }
 
-  private rampGain(target: number, seconds: number): void {
+  /**
+   * Native audio-thread ramp: hold the current value, then approach the target
+   * with setTargetAtTime. No stepped writes, so no zipper noise on mobile.
+   */
+  private rampGain(target: number, seconds: number, timeConstant?: number): void {
     const ctx = this.ctx;
     const param = this.bgmGain?.gain;
     if (!ctx || !param) return;
@@ -368,6 +386,7 @@ export class BgmEngine {
 
     const now = ctx.currentTime;
     const anchor = param.value;
+    const tau = Math.max(MIN_TIME_CONSTANT, timeConstant ?? seconds / 4);
     try {
       if (typeof param.cancelAndHoldAtTime === 'function') {
         param.cancelAndHoldAtTime(now);
@@ -375,11 +394,12 @@ export class BgmEngine {
         param.cancelScheduledValues(now);
         param.setValueAtTime(anchor, now);
       }
-      param.linearRampToValueAtTime(target, now + Math.max(0.01, seconds));
+      param.setTargetAtTime(target, now, tau);
     } catch {
       try {
         param.cancelScheduledValues(now);
-        param.setValueAtTime(target, now);
+        param.setValueAtTime(anchor, now);
+        param.setTargetAtTime(target, now, tau);
       } catch {
         // The context was closed.
       }
@@ -411,60 +431,68 @@ export class BgmEngine {
     }
   }
 
-  private rampFallback(target: number, seconds: number): void {
+  /**
+   * Element-volume fallback (no Web Audio route): interpolate on rAF with the
+   * same exponential approach as the native ramp, clamped hard to [0, 1].
+   */
+  private rampFallback(target: number, seconds: number, timeConstant?: number): void {
     const audio = this.audio;
     if (!audio) return;
 
-    this.clearFallbackRamp(true);
-    const durationMs = Math.max(1, seconds * 1000);
-    const startLevel = this.fallbackLevel;
-    this.fallbackRampStartAt = nowMs();
+    const startedAt = nowMs();
+    const startLevel = clamp(this.getCurrentFallbackLevel(startedAt), 0, 1);
+    this.clearFallbackRamp(false);
+
+    const tau = Math.max(MIN_TIME_CONSTANT, timeConstant ?? seconds / 4);
+    this.fallbackRampStartAt = startedAt;
     this.fallbackRampStartLevel = startLevel;
     this.fallbackRampTarget = target;
-    this.fallbackRampDurationMs = durationMs;
+    this.fallbackRampTau = tau;
+    this.fallbackLevel = startLevel;
 
     const tick = () => {
+      this.fallbackRampFrame = 0;
       if (this.audio !== audio) {
-        this.clearFallbackRamp(false);
+        this.fallbackLevel = clamp(target, 0, 1);
         return;
       }
-      const progress = Math.min(
-        1,
-        Math.max(0, (nowMs() - this.fallbackRampStartAt) / this.fallbackRampDurationMs),
-      );
-      const level = this.fallbackRampStartLevel + (this.fallbackRampTarget - this.fallbackRampStartLevel) * progress;
-      this.fallbackLevel = level;
+      const elapsed = (nowMs() - this.fallbackRampStartAt) / 1000;
+      const level = target + (this.fallbackRampStartLevel - target) * Math.exp(-elapsed / tau);
+      this.fallbackLevel = clamp(level, 0, 1);
       try {
-        audio.volume = clamp(level, 0, 1);
+        audio.volume = this.fallbackLevel;
       } catch {
-        this.clearFallbackRamp(false);
         return;
       }
-      if (progress >= 1) {
-        this.fallbackLevel = this.fallbackRampTarget;
-        window.clearInterval(this.fallbackRampTimer);
-        this.fallbackRampTimer = 0;
+      if (elapsed < tau * 5 && Math.abs(level - target) > 0.001) {
+        this.fallbackRampFrame = window.requestAnimationFrame(tick);
+        return;
+      }
+      this.fallbackLevel = clamp(target, 0, 1);
+      try {
+        audio.volume = this.fallbackLevel;
+      } catch {
+        // The element was already released.
       }
     };
 
-    this.fallbackRampTimer = window.setInterval(tick, FALLBACK_RAMP_INTERVAL_MS);
-    tick();
+    this.fallbackRampFrame = window.requestAnimationFrame(tick);
   }
 
   private getCurrentFallbackLevel(now: number): number {
-    if (!this.fallbackRampTimer) return this.fallbackLevel;
-    const progress = Math.min(
-      1,
-      Math.max(0, (now - this.fallbackRampStartAt) / this.fallbackRampDurationMs),
-    );
-    return this.fallbackRampStartLevel + (this.fallbackRampTarget - this.fallbackRampStartLevel) * progress;
+    if (!this.fallbackRampFrame) return this.fallbackLevel;
+    const elapsed = (now - this.fallbackRampStartAt) / 1000;
+    const level =
+      this.fallbackRampTarget +
+      (this.fallbackRampStartLevel - this.fallbackRampTarget) * Math.exp(-elapsed / this.fallbackRampTau);
+    return clamp(level, 0, 1);
   }
 
   private clearFallbackRamp(commitCurrent: boolean): void {
-    if (!this.fallbackRampTimer) return;
+    if (!this.fallbackRampFrame) return;
     if (commitCurrent) this.fallbackLevel = this.getCurrentFallbackLevel(nowMs());
-    window.clearInterval(this.fallbackRampTimer);
-    this.fallbackRampTimer = 0;
+    window.cancelAnimationFrame(this.fallbackRampFrame);
+    this.fallbackRampFrame = 0;
   }
 
   private shouldPlay(): boolean {

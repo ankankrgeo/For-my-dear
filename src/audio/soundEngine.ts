@@ -24,6 +24,7 @@ const MIN_GAIN = 0.0001;
 const RELEASE_TAIL = 0.018;
 const PITCH_VARIATION = 0.04;
 const HOVER_THROTTLE_MS = 140;
+/** Patch slots. At the cap a new patch is dropped, never stolen mid-sound. */
 const MAX_CONCURRENT_SFX = 6;
 const TAP_TOUCH_GAP_MS = 45;
 const SCROLL_DETENT_GAP_MS = 45;
@@ -85,36 +86,46 @@ const PATCH_DURATIONS: Record<SoundName, number> = {
 };
 
 /**
- * The midnight reveal is a three-beat A-minor acoustic arc:
- *   Beat 1 (0.05s) — hush and seal pad: A2 + E3 through a low-pass.
- *   Beat 2 (0.95s) — A-minor 9th glass-celesta arpeggio, staggered 140 ms.
- *   Beat 3 (2.35s) — velvet-parting noise breeze + one warm resolving chime.
+ * The midnight reveal is a three-beat, pure-sine arc capped at four concurrent
+ * voices (one pad + three staggered chimes; the pad has decayed by the time the
+ * shimmer lands). No noise buffers, no filter sweeps, no harmonic layers:
+ * every voice is a single oscillator, and the whole patch is scaled once by
+ * MIDNIGHT_PATCH_GAIN so it stays well under the shared limiter.
+ *
+ *   Beat 1 (0.12s) — one warm low-passed A3 hush pad.
+ *   Beat 2 (0.95s) — A4 / E5 / C6 glass chimes, staggered 170 ms, into the
+ *                    existing stereo micro-delay.
+ *   Beat 3 (2.30s) — one resolving E6 shimmer as the velvet parts.
  */
-const MIDNIGHT_SEAL_DELAY = 0.05;
-const MIDNIGHT_SEAL_NOTES = [
-  { frequency: 110, attack: 0.25, decay: 1.45, peak: 0.07, filterHz: 420 },
-  { frequency: 164.81, attack: 0.25, decay: 1.35, peak: 0.045, filterHz: 520 },
-] as const;
+const MIDNIGHT_PATCH_GAIN = 0.28;
+const MIDNIGHT_SEAL_DELAY = 0.12;
+const MIDNIGHT_SEAL_NOTE = {
+  frequency: 220,
+  attack: 0.18,
+  decay: 1.15,
+  peak: 0.78,
+  filterHz: 760,
+} as const;
 
 const MIDNIGHT_ARP_DELAY = 0.95;
-const MIDNIGHT_ARP_STAGGER = 0.14;
-const MIDNIGHT_REVEAL_NOTES = [
-  { frequency: 440, attack: 0.044, decay: 1.5, peak: 0.06, harmonicLevel: 0.1 },
-  { frequency: 659.25, attack: 0.04, decay: 1.42, peak: 0.048, harmonicLevel: 0.09 },
-  { frequency: 987.77, attack: 0.038, decay: 1.32, peak: 0.038, harmonicLevel: 0.08 },
-  { frequency: 1046.5, attack: 0.034, decay: 1.24, peak: 0.03, harmonicLevel: 0.07 },
-  { frequency: 1318.51, attack: 0.032, decay: 1.16, peak: 0.024, harmonicLevel: 0.06 },
+const MIDNIGHT_ARP_STAGGER = 0.17;
+const MIDNIGHT_ARP_NOTES = [
+  { frequency: 440, attack: 0.05, decay: 0.92, peak: 0.72 },
+  { frequency: 659.25, attack: 0.05, decay: 0.86, peak: 0.6 },
+  { frequency: 1046.5, attack: 0.05, decay: 0.8, peak: 0.5 },
 ] as const;
-const MIDNIGHT_REVEAL_HARMONIC_RATIO = 2;
 
-const MIDNIGHT_PART_DELAY = 2.35;
-const MIDNIGHT_BREEZE_START_HZ = 640;
-const MIDNIGHT_BREEZE_END_HZ = 1060;
-const MIDNIGHT_BREEZE_PEAK = 0.024;
-const MIDNIGHT_CHIME_FREQUENCY = 1318.51;
-const MIDNIGHT_CHIME_ATTACK = 0.14;
-const MIDNIGHT_CHIME_DECAY = 0.62;
-const MIDNIGHT_CHIME_PEAK = 0.032;
+const MIDNIGHT_PART_DELAY = 2.3;
+const MIDNIGHT_SHIMMER = {
+  frequency: 1318.5,
+  attack: 0.055,
+  decay: 0.72,
+  peak: 0.4,
+  filterHz: 2600,
+} as const;
+const MIDNIGHT_TAIL_SECONDS = 0.04;
+const MIDNIGHT_STOP_PAD_SECONDS = 0.05;
+const MIDNIGHT_SOFT_STOP_SECONDS = 0.018;
 
 function getAudioContextCtor(): typeof AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -174,6 +185,13 @@ interface HarmonicNoteSpec {
   filterQ?: number;
 }
 
+interface RevealVoice {
+  osc: OscillatorNode;
+  gain: GainNode;
+  filter: BiquadFilterNode | null;
+  patch: GainNode;
+}
+
 /**
  * Procedural UI soundscape. Everything is synthesized from sine/triangle
  * oscillators and short filtered noise bursts — no files, no dependencies.
@@ -195,18 +213,48 @@ export class SoundEngine {
   private lastHoverAt = Number.NEGATIVE_INFINITY;
   private lastPlayedAt = new Map<SoundName, number>();
   private activePatches = 0;
+  private revealVoices = new Set<RevealVoice>();
+  private revealPatch: GainNode | null = null;
   private tapStep = 0;
   private touchStep = 0;
 
   isMuted = (): boolean => this.muted;
 
-  /** Three-beat A-minor reveal arc (hush pad → celesta arpeggio → parting breeze/chime). */
+  /** Three-beat pure-sine reveal arc (hush pad → glass chimes → resolving shimmer). */
   playMidnightReveal = (): void => {
     try {
       this.play('midnightReveal');
     } catch {
       // Audio is optional; the ceremony stays silent if the context is locked.
     }
+  };
+
+  /**
+   * Soft-stops any reveal voice still sounding (skip, unmount, hidden tab).
+   * Every voice fades linearly to zero over 18 ms before its oscillator stops;
+   * no sounding node is ever cut off.
+   */
+  stopMidnightReveal = (): void => {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed' || this.revealVoices.size === 0) return;
+    const now = ctx.currentTime;
+    this.revealVoices.forEach((voice) => {
+      const { osc, gain } = voice;
+      try {
+        if (typeof gain.gain.cancelAndHoldAtTime === 'function') {
+          gain.gain.cancelAndHoldAtTime(now);
+        } else {
+          const current = gain.gain.value;
+          gain.gain.cancelScheduledValues(now);
+          gain.gain.setValueAtTime(current, now);
+        }
+        gain.gain.linearRampToValueAtTime(0, now + MIDNIGHT_SOFT_STOP_SECONDS);
+        osc.stop(now + MIDNIGHT_SOFT_STOP_SECONDS + 0.002);
+      } catch {
+        // The voice already ended or the context closed underneath it.
+      }
+    });
+    this.revealVoices.clear();
   };
 
   /** True when UI SFX would actually be heard (unmuted and not ducked by a voice note). */
@@ -690,6 +738,77 @@ export class SoundEngine {
     terminal.connect(destination);
   }
 
+  /**
+   * One pure-sine reveal voice: zero-anchored attack, exponential body, exact
+   * 40 ms linear landing to zero, stop 50 ms later, disconnect on ended.
+   * Tracked so a skip can fade it out instead of cutting a sounding node.
+   */
+  private midnightVoice(
+    ctx: AudioContext,
+    patch: GainNode,
+    start: number,
+    spec: {
+      frequency: number;
+      attack: number;
+      decay: number;
+      peak: number;
+      filterHz?: number;
+    },
+  ): void {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(spec.frequency, start);
+
+    const decayEnd = start + spec.attack + spec.decay;
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(spec.peak, start + spec.attack);
+    gain.gain.exponentialRampToValueAtTime(MIN_GAIN, decayEnd - MIDNIGHT_TAIL_SECONDS);
+    gain.gain.linearRampToValueAtTime(0, decayEnd);
+
+    let terminal: AudioNode = gain;
+    let filter: BiquadFilterNode | null = null;
+    if (spec.filterHz) {
+      filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(spec.filterHz, start);
+      filter.Q.value = 0.5;
+      gain.connect(filter);
+      terminal = filter;
+    }
+
+    osc.connect(gain);
+    terminal.connect(patch);
+
+    const voice: RevealVoice = { osc, gain, filter, patch };
+    this.revealVoices.add(voice);
+    osc.onended = () => {
+      this.revealVoices.delete(voice);
+      try {
+        osc.disconnect();
+        gain.disconnect();
+        filter?.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+      let patchStillUsed = false;
+      this.revealVoices.forEach((other) => {
+        if (other.patch === patch) patchStillUsed = true;
+      });
+      if (!patchStillUsed) {
+        try {
+          patch.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+        if (this.revealPatch === patch) this.revealPatch = null;
+      }
+    };
+
+    osc.start(start);
+    osc.stop(decayEnd + MIDNIGHT_STOP_PAD_SECONDS);
+  }
+
   /** Silky glass-celesta chime cycling gently through A4, C5, E5. */
   private playTap(ctx: AudioContext, bus: AudioNode, t: number): void {
     const frequency = TAP_NOTES[this.tapStep % TAP_NOTES.length];
@@ -767,56 +886,32 @@ export class SoundEngine {
   }
 
   /**
-   * Multi-beat midnight ceremony in A minor, sitting in the BGM duck pocket.
-   * Every voice uses zero-anchored envelopes, a 25 ms linear landing to exact
-   * zero, per-note ended cleanup, and the shared warm filter / micro-delay.
+   * Three-beat midnight ceremony in A minor, sitting in the BGM duck pocket.
+   * Pure sine only, one shared patch gain, at most four concurrent voices.
+   * Every envelope anchors at zero, lands linearly on exact zero over 40 ms,
+   * stops 50 ms later, and disconnects on ended.
    */
   private playMidnightRevealPatch(ctx: AudioContext, bus: AudioNode, t: number): void {
     const destination = this.warmFilter ?? bus;
 
-    // Beat 1 — Hush & Seal: dark, rounded A2/E3 pad swelling in behind a low-pass.
-    MIDNIGHT_SEAL_NOTES.forEach((pad) => {
-      this.harmonicNote(ctx, bus, t + MIDNIGHT_SEAL_DELAY, {
-        frequency: pad.frequency,
-        attack: pad.attack,
-        decay: pad.decay,
-        peak: pad.peak,
-        filterHz: pad.filterHz,
-        filterQ: 0.6,
-      });
+    // A still-sounding previous patch is faded, never disconnected mid-wave.
+    this.stopMidnightReveal();
+
+    const patch = ctx.createGain();
+    patch.gain.value = MIDNIGHT_PATCH_GAIN;
+    patch.connect(destination);
+    this.revealPatch = patch;
+
+    // Beat 1 — Hush & Seal: one warm low-passed A3 pad, 120 ms behind the tap.
+    this.midnightVoice(ctx, patch, t + MIDNIGHT_SEAL_DELAY, MIDNIGHT_SEAL_NOTE);
+
+    // Beat 2 — 2027 Ignition: three spaced glass chimes into the micro-delay.
+    MIDNIGHT_ARP_NOTES.forEach((note, index) => {
+      this.midnightVoice(ctx, patch, t + MIDNIGHT_ARP_DELAY + index * MIDNIGHT_ARP_STAGGER, note);
     });
 
-    // Beat 2 — 2027 Ignition: spaced A-minor 9th glass-celesta arpeggio.
-    MIDNIGHT_REVEAL_NOTES.forEach((note, index) => {
-      this.harmonicNote(ctx, destination, t + MIDNIGHT_ARP_DELAY + index * MIDNIGHT_ARP_STAGGER, {
-        frequency: note.frequency,
-        attack: note.attack,
-        decay: note.decay,
-        peak: note.peak,
-        harmonicRatio: MIDNIGHT_REVEAL_HARMONIC_RATIO,
-        harmonicLevel: note.harmonicLevel,
-      });
-    });
-
-    // Beat 3 — The Parting: a soft band-passed breeze and one resolving chime.
-    this.noise(ctx, bus, t + MIDNIGHT_PART_DELAY, {
-      filter: 'bandpass',
-      frequency: MIDNIGHT_BREEZE_START_HZ,
-      endFrequency: MIDNIGHT_BREEZE_END_HZ,
-      q: 0.55,
-      attack: 0.38,
-      hold: 0.08,
-      release: 0.5,
-      peak: MIDNIGHT_BREEZE_PEAK,
-    });
-    this.harmonicNote(ctx, destination, t + MIDNIGHT_PART_DELAY + 0.04, {
-      frequency: MIDNIGHT_CHIME_FREQUENCY,
-      attack: MIDNIGHT_CHIME_ATTACK,
-      decay: MIDNIGHT_CHIME_DECAY,
-      peak: MIDNIGHT_CHIME_PEAK,
-      harmonicRatio: 2,
-      harmonicLevel: 0.05,
-    });
+    // Beat 3 — The Parting: one resolving E6 shimmer.
+    this.midnightVoice(ctx, patch, t + MIDNIGHT_PART_DELAY, MIDNIGHT_SHIMMER);
   }
 
   /** Warm shimmering arpeggio for a sealed wish or the midnight lift. */

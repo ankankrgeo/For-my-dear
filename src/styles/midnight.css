@@ -186,7 +186,7 @@
   opacity: 0;
   transform: translate3d(-50%, -50%, 0) scale3d(0.84, 0.84, 1);
   will-change: transform, opacity;
-  animation: mr-emblem 1120ms linear 160ms both;
+  animation: mr-emblem 560ms linear 120ms both;
 }
 
 .midnight-reveal__emblem-ring {
@@ -426,7 +426,51 @@
   pointer-events: none;
 }
 
-/* --- Act II: 2026 → 2027 typography ---------------------------------------- */
+/* --- Act II: 202[6 → 7] typography ----------------------------------------- */
+
+/* Soft dark-radial pill above the closed curtain seam so the gold trim never
+   slices behind the monogram or the year lockup. Fades with the typography. */
+.midnight-reveal__backdrop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: min(94vw, 48rem);
+  height: clamp(11rem, 38vh, 19rem);
+  pointer-events: none;
+  border-radius: 999px;
+  background: radial-gradient(
+    52% 74% at 50% 48%,
+    rgba(8, 5, 3, 0.94) 0%,
+    rgba(8, 5, 3, 0.8) 44%,
+    rgba(8, 5, 3, 0.4) 66%,
+    rgba(8, 5, 3, 0) 82%
+  );
+  transform: translate3d(-50%, -50%, 0);
+  opacity: 0;
+  will-change: opacity;
+  animation:
+    mr-backdrop-in 320ms ease-out 140ms both,
+    mr-backdrop-out 260ms cubic-bezier(0.4, 0, 0.2, 1) 2350ms forwards;
+}
+
+@keyframes mr-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mr-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
 
 .midnight-reveal__stage {
   position: relative;
@@ -446,32 +490,18 @@
   place-items: center;
   padding: 0.22em 0.2em;
   margin: -0.22em -0.2em;
-  overflow: hidden;
   font-family: var(--font-display);
   font-size: clamp(4.6rem, 2.4rem + 12vw, 11rem);
   font-weight: 500;
   line-height: 0.92;
   font-optical-sizing: auto;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
 }
 
-.midnight-reveal__year-old,
-.midnight-reveal__year-new {
-  grid-area: 1 / 1;
-  display: block;
-  white-space: nowrap;
-  will-change: transform, opacity;
-}
-
-.midnight-reveal__year-old {
-  color: color-mix(in srgb, var(--paper-100) 72%, transparent);
-  opacity: 0;
-  transform: translate3d(0, 0.16em, 0) scale3d(0.965, 0.965, 1);
-  animation: mr-year-old 1100ms linear 980ms both;
-}
-
-.midnight-reveal__year-new {
-  color: transparent;
-  background-image: linear-gradient(
+/* One lockup: a stationary 202 and a fixed 1ch slot for the final digit. */
+.midnight-reveal__year {
+  --year-foil: linear-gradient(
     104deg,
     var(--gold-400) 0%,
     var(--gold-400) 14%,
@@ -483,57 +513,141 @@
     var(--gold-400) 86%,
     var(--gold-400) 100%
   );
+  display: inline-flex;
+  align-items: stretch;
+  height: 1.4em;
+  margin-block: -0.24em;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate3d(0, 0.14em, 0);
+  will-change: transform, opacity;
+  animation:
+    mr-year-in 240ms cubic-bezier(0.22, 1, 0.36, 1) 700ms both,
+    mr-year-out 260ms cubic-bezier(0.4, 0, 0.2, 1) 2350ms forwards;
+}
+
+.midnight-reveal__year-prefix,
+.midnight-reveal__year-slot {
+  display: block;
+  flex: none;
+  height: 1.4em;
+}
+
+.midnight-reveal__year-prefix {
+  position: relative;
+  line-height: 1.4em;
+  color: color-mix(in srgb, var(--paper-100) 82%, var(--gold-300));
+}
+
+.midnight-reveal__year-slot {
+  position: relative;
+  width: 1ch;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 18%,
+    black 82%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%);
+}
+
+.midnight-reveal__year-digit {
+  position: absolute;
+  inset: 0;
+  display: block;
+  height: 1.4em;
+  line-height: 1.4em;
+  text-align: center;
+  color: color-mix(in srgb, var(--paper-100) 82%, var(--gold-300));
+  will-change: transform, opacity;
+}
+
+/* Warm antique-gold bloom, clipped inside the glyphs, once the 7 lands. */
+.midnight-reveal__year-prefix::after,
+.midnight-reveal__year-digit::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  display: block;
+  height: 1.4em;
+  line-height: 1.4em;
+  text-align: inherit;
+  color: transparent;
+  background-image: var(--year-foil);
   background-size: 260% 100%;
-  background-position: 100% 50%;
+  background-position: 0% 50%;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   opacity: 0;
-  transform: translate3d(0, 0.26em, 0) scale3d(0.965, 0.965, 1);
   animation:
-    mr-year-new 1950ms linear 1550ms both,
-    mr-foil 1450ms cubic-bezier(0.3, 0, 0.2, 1) 1880ms both;
+    mr-year-bloom 560ms cubic-bezier(0.22, 1, 0.36, 1) 1630ms both,
+    mr-foil 720ms cubic-bezier(0.3, 0, 0.2, 1) 1630ms both;
 }
 
-@keyframes mr-year-old {
-  0% {
+.midnight-reveal__year-digit--six {
+  animation:
+    mr-digit-out 650ms cubic-bezier(0.22, 1, 0.36, 1) 980ms both,
+    mr-foil 720ms cubic-bezier(0.3, 0, 0.2, 1) 1630ms both;
+}
+
+.midnight-reveal__year-digit--seven {
+  opacity: 0;
+  animation:
+    mr-digit-in 650ms cubic-bezier(0.22, 1, 0.36, 1) 980ms both,
+    mr-foil 720ms cubic-bezier(0.3, 0, 0.2, 1) 1630ms both;
+}
+
+@keyframes mr-year-in {
+  from {
     opacity: 0;
-    transform: translate3d(0, 0.16em, 0) scale3d(0.965, 0.965, 1);
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transform: translate3d(0, 0.14em, 0);
   }
-  32% {
+  to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
-  }
-  56% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
-    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, -0.44em, 0) scale3d(1.06, 0.985, 1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
-@keyframes mr-year-new {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 0.26em, 0) scale3d(0.965, 0.965, 1);
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  26% {
+@keyframes mr-year-out {
+  from {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
-  62% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
-    animation-timing-function: cubic-bezier(0.65, 0, 0.22, 1);
-  }
-  100% {
+  to {
     opacity: 0;
-    transform: translate3d(0, -0.12em, 0) scale3d(1.015, 1.015, 1);
+  }
+}
+
+@keyframes mr-year-bloom {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mr-digit-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -115%, 0);
+  }
+}
+
+@keyframes mr-digit-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 115%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -566,14 +680,14 @@
   transform-origin: 50% 50%;
   will-change: transform, opacity;
   animation:
-    mr-rule-draw 900ms linear 1720ms both,
-    mr-rule-out 520ms cubic-bezier(0.65, 0, 0.22, 1) 2740ms forwards;
+    mr-rule-draw 900ms linear 1700ms both,
+    mr-rule-out 260ms cubic-bezier(0.4, 0, 0.2, 1) 2350ms forwards;
 }
 
 .midnight-reveal__rule--lower {
   width: min(11rem, 42vw);
   margin-top: clamp(0.65rem, 1.8vh, 1.05rem);
-  animation-delay: 1860ms, 2820ms;
+  animation-delay: 1780ms, 2350ms;
 }
 
 .midnight-reveal__label {
@@ -589,8 +703,8 @@
   transform: translate3d(0, 0.5rem, 0);
   will-change: transform, opacity;
   animation:
-    mr-label 1150ms linear 1840ms both,
-    mr-label-out 520ms cubic-bezier(0.65, 0, 0.22, 1) 2800ms forwards;
+    mr-label 900ms linear 1840ms both,
+    mr-label-out 260ms cubic-bezier(0.4, 0, 0.2, 1) 2350ms forwards;
 }
 
 .midnight-reveal__date {
@@ -608,8 +722,8 @@
   transform: translate3d(0, 0.35rem, 0);
   will-change: transform, opacity;
   animation:
-    mr-date 1000ms linear 2040ms both,
-    mr-date-out 520ms cubic-bezier(0.65, 0, 0.22, 1) 2860ms forwards;
+    mr-date 900ms linear 1980ms both,
+    mr-date-out 260ms cubic-bezier(0.4, 0, 0.2, 1) 2350ms forwards;
 }
 
 @keyframes mr-rule-draw {
@@ -762,7 +876,7 @@
 .midnight-reveal.is-reduced .midnight-reveal__meridian,
 .midnight-reveal.is-reduced .midnight-reveal__emblem,
 .midnight-reveal.is-reduced .midnight-reveal__skip,
-.midnight-reveal.is-reduced .midnight-reveal__year-old {
+.midnight-reveal.is-reduced .midnight-reveal__backdrop {
   display: none;
 }
 
@@ -777,11 +891,32 @@
   animation: none;
 }
 
-.midnight-reveal.is-reduced .midnight-reveal__year-new {
+.midnight-reveal.is-reduced .midnight-reveal__year {
   opacity: 1;
   transform: none;
-  background-position: 100% 50%;
   animation: none;
+}
+
+.midnight-reveal.is-reduced .midnight-reveal__year-prefix,
+.midnight-reveal.is-reduced .midnight-reveal__year-digit {
+  animation: none;
+}
+
+.midnight-reveal.is-reduced .midnight-reveal__year-prefix::after,
+.midnight-reveal.is-reduced .midnight-reveal__year-digit::after {
+  animation: none;
+  opacity: 1;
+  background-position: 100% 50%;
+}
+
+.midnight-reveal.is-reduced .midnight-reveal__year-digit--six {
+  opacity: 0;
+  transform: translate3d(0, -115%, 0);
+}
+
+.midnight-reveal.is-reduced .midnight-reveal__year-digit--seven {
+  opacity: 1;
+  transform: none;
 }
 
 .midnight-reveal.is-reduced .midnight-reveal__rule {

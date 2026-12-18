@@ -158,8 +158,10 @@ function buildGlintSprite(palette: Palette): HTMLCanvasElement {
  * Act I   — obsidian velvet veils the viewport (opacity 0→1 in 320 ms), the
  *           page flips to Opened behind it, and an A · R monogram ring glows
  *           inside a candlelit halo as twin split hairlines draw outward.
- * Act II  — the ring dissolves, 2026 drifts up, 2027 rises with an in-glyph
- *           liquid-gold foil sweep, rules open, and stardust blooms gently.
+ * Act II  — the ring fully clears, 2026 settles in, and the final digit rolls
+ *           6 → 7 inside a masked 1ch odometer slot while the lockup blooms
+ *           into an in-glyph liquid-gold foil sweep; rules open and stardust
+ *           blooms gently.
  * Act III — BGM swells back, Skip fades out, velvet panels part over golden
  *           light spill and the keepsake hero settles in.
  * Act IV  — the last motes drift and the canvas fades to zero, then teardown.
@@ -185,6 +187,11 @@ export function MidnightReveal({ onSeal, onLift, onDone }: MidnightRevealProps) 
 
   const fromYear = String(new Date(NEW_YEAR_TARGET - 1).getFullYear());
   const toYear = content.people.year || String(new Date(NEW_YEAR_TARGET).getFullYear());
+  // The odometer keeps the shared prefix stationary and rolls only the final
+  // digit, so "202" can never shift horizontally when the slot swaps 6 → 7.
+  const yearPrefix = toYear.slice(0, -1);
+  const fromYearDigit = fromYear.slice(-1);
+  const toYearDigit = toYear.slice(-1);
   const greeting = `${content.hero.titleLines.join(' ').replace(/[,\s]+$/, '')} · ${content.people.to}`;
   const dateLine = content.hero.dateStamp;
   const fromInitial = content.people.from.trim().charAt(0).toUpperCase() || 'A';
@@ -221,6 +228,11 @@ export function MidnightReveal({ onSeal, onLift, onDone }: MidnightRevealProps) 
     finished.current = true;
     clearTimers();
     releaseRevealDuck();
+    try {
+      soundEngine.stopMidnightReveal();
+    } catch {
+      // The reveal voices may already have ended naturally.
+    }
     seal();
     lift();
     onDoneRef.current();
@@ -276,6 +288,11 @@ export function MidnightReveal({ onSeal, onLift, onDone }: MidnightRevealProps) 
       clearTimers();
       document.removeEventListener('visibilitychange', onVisibility);
       releaseRevealDuck();
+      try {
+        soundEngine.stopMidnightReveal();
+      } catch {
+        // Best-effort cleanup; the patch fades itself out on ended.
+      }
     };
   }, [reducedMotion, clearTimers, releaseRevealDuck, seal, lift, finish]);
 
@@ -430,6 +447,8 @@ export function MidnightReveal({ onSeal, onLift, onDone }: MidnightRevealProps) 
       <div className="midnight-reveal__curtain midnight-reveal__curtain--left" aria-hidden="true" />
       <div className="midnight-reveal__curtain midnight-reveal__curtain--right" aria-hidden="true" />
 
+      <div className="midnight-reveal__backdrop" aria-hidden="true" />
+
       <div className="midnight-reveal__glow" aria-hidden="true" />
       <div className="midnight-reveal__spill" aria-hidden="true" />
 
@@ -448,8 +467,25 @@ export function MidnightReveal({ onSeal, onLift, onDone }: MidnightRevealProps) 
 
       <div className="midnight-reveal__stage">
         <div className="midnight-reveal__year-frame" aria-hidden="true">
-          <span className="midnight-reveal__year-old">{fromYear}</span>
-          <span className="midnight-reveal__year-new">{toYear}</span>
+          <span className="midnight-reveal__year">
+            <span className="midnight-reveal__year-prefix" data-text={yearPrefix}>
+              {yearPrefix}
+            </span>
+            <span className="midnight-reveal__year-slot">
+              <span
+                className="midnight-reveal__year-digit midnight-reveal__year-digit--six"
+                data-text={fromYearDigit}
+              >
+                {fromYearDigit}
+              </span>
+              <span
+                className="midnight-reveal__year-digit midnight-reveal__year-digit--seven"
+                data-text={toYearDigit}
+              >
+                {toYearDigit}
+              </span>
+            </span>
+          </span>
         </div>
         <span className="midnight-reveal__rule" aria-hidden="true" />
         <p className="midnight-reveal__label" aria-hidden="true">
