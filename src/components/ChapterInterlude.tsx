@@ -15,13 +15,18 @@ export interface ChapterMeta {
   exitMs: number;
 }
 
+/* Beat 1 (draw) + Beat 2 (poised stay). Beat 3 exitMs closes the interlude. */
+const ENTER_DRAW_MS = 650;
+const POISED_HOLD_MS = 1500;
+const STAY_END_MS = ENTER_DRAW_MS + POISED_HOLD_MS;
+
 export const CHAPTER_META: Record<ChapterId, ChapterMeta> = {
   memories: {
     kicker: 'CHAPTER I',
     title: 'Sixteen Pieces',
     subtitle: 'Our year, in pieces.',
     sectionId: 'memories',
-    enterMs: 1320,
+    enterMs: STAY_END_MS,
     exitMs: 420,
   },
   voices: {
@@ -29,7 +34,7 @@ export const CHAPTER_META: Record<ChapterId, ChapterMeta> = {
     title: 'Said Out Loud',
     subtitle: 'Put your headphones on.',
     sectionId: 'voice-notes',
-    enterMs: 1360,
+    enterMs: STAY_END_MS,
     exitMs: 420,
   },
   letter: {
@@ -37,7 +42,7 @@ export const CHAPTER_META: Record<ChapterId, ChapterMeta> = {
     title: 'Sealed in Wax',
     subtitle: 'What I couldn’t say fast enough.',
     sectionId: 'letter',
-    enterMs: 1420,
+    enterMs: STAY_END_MS,
     exitMs: 420,
   },
   wish: {
@@ -45,7 +50,7 @@ export const CHAPTER_META: Record<ChapterId, ChapterMeta> = {
     title: 'A Wish for 2027',
     subtitle: 'Before you close the album.',
     sectionId: 'wish',
-    enterMs: 1380,
+    enterMs: STAY_END_MS,
     exitMs: 440,
   },
 };
@@ -53,7 +58,7 @@ export const CHAPTER_META: Record<ChapterId, ChapterMeta> = {
 const CHAPTER_ORDER: readonly ChapterId[] = ['memories', 'voices', 'letter', 'wish'];
 
 const SETTLE_MS = 90;
-const FAILSAFE_MS = 2800;
+const FAILSAFE_MS = 4200;
 const SKIP_MS = 200;
 const EXIT_GRACE_MS = 20;
 const POSITION_DELAY_MS = 180;
@@ -176,22 +181,22 @@ interface WishMote {
 }
 
 const WISH_MOTES: readonly WishMote[] = [
-  { x: 12, y: 24, size: 4, delay: 180, duration: 3200, drift: -14 },
-  { x: 22, y: 62, size: 3, delay: 460, duration: 2800, drift: 10 },
-  { x: 30, y: 18, size: 2, delay: 300, duration: 3600, drift: -8 },
-  { x: 38, y: 76, size: 4, delay: 620, duration: 3000, drift: 12 },
-  { x: 46, y: 30, size: 2, delay: 240, duration: 3400, drift: -12 },
-  { x: 54, y: 16, size: 3, delay: 520, duration: 2900, drift: 9 },
-  { x: 62, y: 70, size: 3, delay: 360, duration: 3300, drift: -10 },
-  { x: 70, y: 26, size: 4, delay: 700, duration: 3100, drift: 14 },
-  { x: 78, y: 56, size: 2, delay: 280, duration: 3500, drift: -9 },
-  { x: 86, y: 20, size: 3, delay: 580, duration: 3000, drift: 8 },
-  { x: 17, y: 44, size: 2, delay: 420, duration: 3200, drift: 11 },
-  { x: 27, y: 84, size: 3, delay: 740, duration: 2700, drift: -7 },
-  { x: 43, y: 54, size: 2, delay: 340, duration: 3500, drift: 10 },
-  { x: 59, y: 40, size: 2, delay: 660, duration: 3000, drift: -11 },
-  { x: 73, y: 82, size: 3, delay: 220, duration: 3400, drift: 12 },
-  { x: 90, y: 68, size: 2, delay: 500, duration: 2900, drift: -8 },
+  { x: 12, y: 24, size: 4, delay: 60, duration: 2000, drift: -14 },
+  { x: 22, y: 62, size: 3, delay: 160, duration: 1800, drift: 10 },
+  { x: 30, y: 18, size: 2, delay: 100, duration: 2300, drift: -8 },
+  { x: 38, y: 76, size: 4, delay: 220, duration: 2100, drift: 12 },
+  { x: 46, y: 30, size: 2, delay: 80, duration: 2200, drift: -12 },
+  { x: 54, y: 16, size: 3, delay: 180, duration: 1900, drift: 9 },
+  { x: 62, y: 70, size: 3, delay: 130, duration: 2100, drift: -10 },
+  { x: 70, y: 26, size: 4, delay: 260, duration: 2100, drift: 14 },
+  { x: 78, y: 56, size: 2, delay: 95, duration: 2200, drift: -9 },
+  { x: 86, y: 20, size: 3, delay: 210, duration: 1900, drift: 8 },
+  { x: 17, y: 44, size: 2, delay: 150, duration: 2000, drift: 11 },
+  { x: 27, y: 84, size: 3, delay: 300, duration: 1800, drift: -7 },
+  { x: 43, y: 54, size: 2, delay: 120, duration: 2200, drift: 10 },
+  { x: 59, y: 40, size: 2, delay: 240, duration: 1900, drift: -11 },
+  { x: 73, y: 82, size: 3, delay: 70, duration: 2200, drift: 12 },
+  { x: 90, y: 68, size: 2, delay: 170, duration: 1900, drift: -8 },
 ];
 
 function MemoriesMotif() {
@@ -322,8 +327,10 @@ interface ChapterInterludeProps {
  * SiteIntro / MidnightReveal. Triggers watch the real chapter <section> boxes:
  * normal downward scroll fires as soon as a header crosses 68% of the viewport,
  * fast flings settle after 90ms onto the unplayed section that owns the screen,
- * and an in-memory Set keeps every chapter to once per session. Every active
- * interlude locks root scrolling, owns a 2.8s fail-safe teardown, and releases
+ * and an in-memory Set keeps every chapter to once per session. Each interlude
+ * runs a 650ms draw, a 1500ms poised stay with subtle stage drift, then a
+ * 420–440ms exit; the BGM duck releases as the exit starts. Every active
+ * interlude locks root scrolling, owns a 4.2s fail-safe teardown, and releases
  * the BGM duck unconditionally on skip, finish, hide, or unmount.
  */
 export function ChapterInterlude({ enabled }: ChapterInterludeProps) {

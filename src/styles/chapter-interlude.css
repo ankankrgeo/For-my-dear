@@ -204,6 +204,8 @@ html.chapter-scroll-lock body {
   inset: 0;
   z-index: 1;
   pointer-events: none;
+  transform-origin: 50% 50%;
+  will-change: transform;
 }
 
 /* --- Shared lockup --------------------------------------------------------- */
@@ -315,24 +317,30 @@ html.chapter-scroll-lock body {
    Entry choreography (data-phase="in")
    ========================================================================== */
 
+/* Beat 1: 0–650ms veil + motif + title settle into place. */
 .chapter-interlude[data-phase='in'] .ci-sheet {
   animation: ci-sheet-in 240ms var(--ease-out) both;
 }
 
 .chapter-interlude[data-phase='in'] .ci-kicker__inner {
-  animation: ci-mask-rise 620ms var(--ci-ease-out) 110ms both;
+  animation: ci-mask-rise 360ms var(--ci-ease-out) 60ms both;
 }
 
 .chapter-interlude[data-phase='in'] .ci-title__inner {
-  animation: ci-mask-rise 760ms var(--ci-ease-out) 180ms both;
+  animation: ci-mask-rise 460ms var(--ci-ease-out) 100ms both;
 }
 
 .chapter-interlude[data-phase='in'] .ci-sub__inner {
-  animation: ci-mask-rise 760ms var(--ci-ease-out) 320ms both;
+  animation: ci-mask-rise 460ms var(--ci-ease-out) 180ms both;
 }
 
 .chapter-interlude[data-phase='in'] .ci-hint {
-  animation: ci-hint-in 560ms ease-out 560ms both;
+  animation: ci-hint-in 320ms ease-out 300ms both;
+}
+
+/* Beat 2: 650–2150ms poised hold; ultra-subtle GPU drift keeps it alive. */
+.chapter-interlude[data-phase='in'] .ci-stage {
+  animation: ci-stay-drift 1500ms ease-in-out 650ms both;
 }
 
 /* --------------------------------------------------------------------------
@@ -459,15 +467,15 @@ html.chapter-scroll-lock body {
 }
 
 .chapter-interlude[data-phase='in'].chapter-interlude--memories .ci-exposure {
-  animation: ci-exposure-pulse 1120ms var(--ci-ease-out) 70ms both;
+  animation: ci-exposure-pulse 500ms var(--ci-ease-out) 60ms both;
 }
 
 .chapter-interlude[data-phase='in'].chapter-interlude--memories .ci-crop {
-  animation: ci-crop-in 820ms var(--ci-ease-out) 110ms both;
+  animation: ci-crop-in 500ms var(--ci-ease-out) 60ms both;
 }
 
 .chapter-interlude[data-phase='in'].chapter-interlude--memories .ci-reticle {
-  animation: ci-reticle-lock 1020ms var(--ci-ease-out) 150ms both;
+  animation: ci-reticle-lock 520ms var(--ci-ease-out) 100ms both;
 }
 
 /* --------------------------------------------------------------------------
@@ -540,23 +548,23 @@ html.chapter-scroll-lock body {
 /* Ripples expand independently of the phase switch so they keep breathing
    through the exit veil instead of vanishing mid-ring. */
 .chapter-interlude--voices .ci-ripple--1 {
-  animation: ci-ripple-expand 1340ms cubic-bezier(0.16, 1, 0.3, 1) 160ms both;
+  animation: ci-ripple-expand 460ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
 }
 
 .chapter-interlude--voices .ci-ripple--2 {
-  animation: ci-ripple-expand 1340ms cubic-bezier(0.16, 1, 0.3, 1) 360ms both;
+  animation: ci-ripple-expand 460ms cubic-bezier(0.16, 1, 0.3, 1) 105ms both;
 }
 
 .chapter-interlude--voices .ci-ripple--3 {
-  animation: ci-ripple-expand 1340ms cubic-bezier(0.16, 1, 0.3, 1) 560ms both;
+  animation: ci-ripple-expand 460ms cubic-bezier(0.16, 1, 0.3, 1) 170ms both;
 }
 
 .chapter-interlude[data-phase='in'].chapter-interlude--voices .ci-voice-horizon {
-  animation: ci-horizon-in 820ms var(--ease-out) 220ms both;
+  animation: ci-horizon-in 420ms var(--ease-out) 120ms both;
 }
 
 .chapter-interlude[data-phase='in'].chapter-interlude--voices .ci-waveform__bar {
-  animation: ci-bar-rise 760ms var(--ci-ease-out) calc(240ms + var(--ci-i, 0) * 32ms) both;
+  animation: ci-bar-rise 360ms var(--ci-ease-out) calc(90ms + var(--ci-i, 0) * 18ms) both;
 }
 
 /* --------------------------------------------------------------------------
@@ -656,19 +664,19 @@ html.chapter-scroll-lock body {
 }
 
 .chapter-interlude[data-phase='in'].chapter-interlude--letter .ci-flourish__path {
-  animation: ci-flourish-trace 680ms var(--ci-ease-out) 80ms both;
+  animation: ci-flourish-trace 380ms var(--ci-ease-out) 40ms both;
 }
 
 .chapter-interlude[data-phase='in'].chapter-interlude--letter .ci-flourish__path--fine {
-  animation: ci-flourish-trace 720ms var(--ci-ease-out) 220ms both;
+  animation: ci-flourish-trace 420ms var(--ci-ease-out) 90ms both;
 }
 
 .chapter-interlude[data-phase='in'].chapter-interlude--letter .ci-wax-seal {
-  animation: ci-wax-press 640ms var(--ci-ease-out) 520ms both;
+  animation: ci-wax-press 340ms var(--ci-ease-out) 230ms both;
 }
 
 .chapter-interlude[data-phase='in'].chapter-interlude--letter .ci-wax-halo {
-  animation: ci-wax-halo 900ms var(--ci-ease-out) 520ms both;
+  animation: ci-wax-halo 420ms var(--ci-ease-out) 230ms both;
 }
 
 /* --------------------------------------------------------------------------
@@ -756,19 +764,19 @@ html.chapter-scroll-lock body {
 }
 
 .chapter-interlude[data-phase='in'].chapter-interlude--wish .ci-dawn {
-  animation: ci-dawn-in 620ms ease-out 520ms both;
+  animation: ci-dawn-in 380ms ease-out 150ms both;
 }
 
 .chapter-interlude[data-phase='in'].chapter-interlude--wish .ci-filament {
-  animation: ci-filament-draw 760ms var(--ci-ease-out) 80ms both;
+  animation: ci-filament-draw 400ms var(--ci-ease-out) 60ms both;
 }
 
 .chapter-interlude[data-phase='in'].chapter-interlude--wish .ci-star {
-  animation: ci-star-ascend 980ms var(--ci-ease-out) 120ms both;
+  animation: ci-star-ascend 480ms var(--ci-ease-out) 100ms both;
 }
 
 .chapter-interlude[data-phase='in'].chapter-interlude--wish .ci-mote {
-  animation: ci-mote-twinkle var(--ci-duration, 3200ms) ease-in-out var(--ci-delay, 200ms) both;
+  animation: ci-mote-twinkle var(--ci-duration, 2000ms) ease-in-out var(--ci-delay, 120ms) both;
 }
 
 /* ==========================================================================
@@ -896,6 +904,17 @@ html.chapter-scroll-lock body {
   }
   to {
     opacity: 1;
+  }
+}
+
+/* Poised-stay micro-motion: returns to identity so the exit starts seamlessly. */
+@keyframes ci-stay-drift {
+  0%,
+  100% {
+    transform: scale3d(1, 1, 1);
+  }
+  50% {
+    transform: scale3d(1.018, 1.018, 1);
   }
 }
 
