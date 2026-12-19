@@ -429,6 +429,28 @@
   animation: seal-pulse 560ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
 }
 
+/* Warm gold halo ring bloom behind the resealed wax seal */
+.envelope__seal-reseal-halo {
+  position: absolute;
+  left: 50%;
+  top: 55.5%;
+  z-index: 4;
+  display: block;
+  width: clamp(5rem, 22%, 6.8rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    transparent 46%,
+    rgba(255, 226, 168, 0.55) 56%,
+    rgba(232, 184, 108, 0.24) 68%,
+    transparent 80%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale3d(0.75, 0.75, 1);
+}
+
 .envelope__seal {
   position: absolute;
   left: 50%;
@@ -523,8 +545,8 @@
   transform: translate3d(-240%, 0, 0) skewX(-18deg);
 }
 
-.envelope-scene.is-returning .envelope__seal-glint {
-  animation: seal-glint 250ms cubic-bezier(0.22, 0.61, 0.36, 1) 80ms both;
+.envelope-scene.is-resealing .envelope__seal-glint {
+  animation: seal-glint 280ms cubic-bezier(0.22, 0.61, 0.36, 1) 1040ms both;
 }
 
 .envelope-scene.is-opening .envelope__seal-wax {
@@ -533,6 +555,51 @@
 
 .envelope-scene.is-opening .envelope__seal {
   animation: seal-lift 420ms cubic-bezier(0.22, 1, 0.36, 1) 280ms both;
+}
+
+/* --- Reverse "Refold, Tuck & Reseal" choreography (relative to mount at 0.42s) --- */
+
+.envelope-scene.is-resealing {
+  animation: reseal-arrive 240ms var(--ease-out) both;
+  pointer-events: none;
+}
+
+.envelope-scene.is-resealing .envelope-trigger {
+  pointer-events: none;
+  cursor: default;
+}
+
+.envelope-scene.is-resealing .envelope {
+  transform: rotate(0deg) translate3d(0, -4px, 0);
+  animation:
+    envelope-resettle 500ms cubic-bezier(0.22, 1, 0.36, 1) 830ms both,
+    envelope-settle-fade 200ms ease 1120ms forwards;
+}
+
+.envelope-scene.is-resealing .envelope__preview {
+  animation: envelope-preview-tuck 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.envelope-scene.is-resealing .envelope__flap {
+  z-index: 0;
+  animation: flap-close-reseal 460ms cubic-bezier(0.32, 0.08, 0.24, 1) 440ms both;
+}
+
+.envelope-scene.is-resealing.is-flap-front .envelope__flap {
+  z-index: 4;
+}
+
+.envelope-scene.is-resealing .envelope__seal-reseal-halo {
+  animation: seal-halo-return 420ms cubic-bezier(0.22, 1, 0.36, 1) 910ms both;
+}
+
+.envelope-scene.is-resealing .envelope__seal {
+  animation: seal-return 330ms cubic-bezier(0.22, 0.61, 0.36, 1) 900ms both;
+}
+
+.envelope-scene.is-resealing .envelope-trigger__cta,
+.envelope-scene.is-resealing .envelope-scene__hint {
+  animation: envelope-controls-return 280ms cubic-bezier(0.22, 1, 0.36, 1) 1040ms both;
 }
 
 /* 14 pure-CSS dust motes, unmounted with the envelope scene after the ritual */
@@ -586,8 +653,15 @@
 .envelope-scene.is-opening .envelope__seal-wax,
 .envelope-scene.is-opening .envelope__seal-pulse,
 .envelope-scene.is-opening .envelope__mote,
-.envelope-scene.is-returning,
-.envelope-scene.is-returning .envelope__seal-glint {
+.envelope-scene.is-resealing,
+.envelope-scene.is-resealing .envelope,
+.envelope-scene.is-resealing .envelope__preview,
+.envelope-scene.is-resealing .envelope__flap,
+.envelope-scene.is-resealing .envelope__seal,
+.envelope-scene.is-resealing .envelope__seal-reseal-halo,
+.envelope-scene.is-resealing .envelope__seal-glint,
+.envelope-scene.is-resealing .envelope-trigger__cta,
+.envelope-scene.is-resealing .envelope-scene__hint {
   will-change: transform, opacity;
 }
 
@@ -674,8 +748,100 @@
   background-color: var(--wax-600);
 }
 
-.envelope-scene.is-returning {
-  animation: envelope-return 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+@keyframes reseal-arrive {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale3d(0.97, 0.97, 1);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes envelope-preview-tuck {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, -34%, 0);
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 14%, 0);
+  }
+}
+
+@keyframes flap-close-reseal {
+  from {
+    transform: rotateX(-176deg);
+  }
+  to {
+    transform: rotateX(0deg);
+  }
+}
+
+@keyframes seal-halo-return {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale3d(0.75, 0.75, 1);
+  }
+  28% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale3d(1.55, 1.55, 1);
+  }
+}
+
+@keyframes seal-return {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate3d(0, -6px, 0) scale3d(1.22, 1.22, 1);
+  }
+  40% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate3d(0, 1px, 0) scale3d(0.96, 0.96, 1);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate3d(0, 0, 0) scale3d(1.02, 1.02, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes envelope-resettle {
+  from {
+    transform: rotate(0deg) translate3d(0, -4px, 0);
+  }
+  to {
+    transform: rotate(-1.8deg) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes envelope-settle-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes envelope-controls-return {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 @keyframes wax-seal-press {
@@ -760,17 +926,6 @@
   100% {
     opacity: 0;
     transform: rotate(0deg) translate3d(0, 42px, 0) scale3d(0.93, 0.93, 1);
-  }
-}
-
-@keyframes envelope-return {
-  from {
-    opacity: 0;
-    transform: translate3d(0, -14px, 0) scale3d(0.96, 0.96, 1);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
 }
 
@@ -1724,13 +1879,65 @@
 
   .envelope-scene.is-opening .envelope__seal-pulse,
   .envelope-scene.is-opening .envelope__mote,
+  .envelope-scene.is-resealing .envelope__seal-reseal-halo,
+  .envelope-scene.is-resealing .envelope__seal-glint,
+  .envelope-scene.is-resealing .envelope__seal-pulse,
   .envelope__seal-glint,
   .envelope-scene::before {
     display: none;
   }
 
-  .envelope-scene.is-returning {
+  .envelope-scene.is-resealing {
     animation: letter-fade 200ms ease both;
+  }
+
+  .envelope-scene.is-resealing .envelope,
+  .envelope-scene.is-resealing .envelope__preview,
+  .envelope-scene.is-resealing .envelope__flap,
+  .envelope-scene.is-resealing .envelope__seal,
+  .envelope-scene.is-resealing .envelope__seal-wax,
+  .envelope-scene.is-resealing .envelope-trigger__cta,
+  .envelope-scene.is-resealing .envelope-scene__hint,
+  .envelope-scene.is-resealing .envelope__seal-crack path {
+    animation: none !important;
+  }
+
+  .envelope-scene.is-resealing .envelope {
+    opacity: 1;
+    transform: rotate(-1.8deg);
+  }
+
+  .envelope-scene.is-resealing .envelope__seal {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+
+  .envelope-scene.is-resealing .envelope__seal-wax {
+    transform: none;
+  }
+
+  .envelope-scene.is-resealing .envelope-trigger__cta,
+  .envelope-scene.is-resealing .envelope-scene__hint {
+    opacity: 1;
+    transform: none;
+  }
+
+  .envelope-scene.is-resealing .envelope__flap {
+    z-index: 4 !important;
+    transform: rotateX(0deg) !important;
+  }
+
+  .envelope-scene.is-resealing .envelope__preview {
+    opacity: 1;
+    transform: translate3d(0, 12%, 0) !important;
+  }
+
+  .envelope-scene.is-resealing .envelope__seal-crack path {
+    stroke-dashoffset: 1 !important;
+  }
+
+  .envelope-scene.is-opening .envelope__seal-pulse {
+    display: none;
   }
 
   .letter-section__aura {

@@ -6,7 +6,7 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 import { HeartSealIcon } from './icons';
 import { LetterArticle } from './LetterArticle';
 
-type LetterPhase = 'closed' | 'unsealing' | 'opened' | 'tucking' | 'returning';
+type LetterPhase = 'closed' | 'unsealing' | 'opened' | 'tucking' | 'resealing';
 
 /** Full unseal: seal press (0–0.7s) → flap/pocket (0.5–1.4s) → unfold (1.25–2.38s). */
 const UNSEAL_TOTAL_MS = 2380;
@@ -14,13 +14,23 @@ const UNSEAL_REDUCED_MS = 340;
 const UNSEAL_FAILSAFE_MS = 3400;
 const SHEET_UP_DELAY_MS = 560;
 const LETTER_DUCK_RELEASE_MS = 1550;
-/** Tuck-back: fold out (340ms) → sealed envelope glide back (320ms). */
-const TUCK_OUT_MS = 340;
-const TUCK_OUT_REDUCED_MS = 140;
-const RETURN_MS = 320;
-const RETURN_REDUCED_MS = 200;
-const TUCK_SCROLL_MS = 340;
-const TUCK_SETTLE_GRACE_MS = 20;
+
+/**
+ * True reverse "Refold, Tuck & Reseal" (~1.75s total, ~420ms reduced):
+ *   Act I   0.00–0.45s fold the letter down + eased scroll to the #letter stage
+ *   Act II  0.42–0.87s mount the open envelope, slide the ivory letterhead into
+ *                      the pocket   (reduced: 140ms crossfade)
+ *   Act III 0.86–1.32s swing the 3D flap shut (mount + 440ms delay)
+ *   Act IV  1.32–1.75s press the wax seal, halo + glint, reveal CTA and hint
+ */
+const TUCK_SCROLL_MS = 380;
+const TUCK_RESEAL_AT_MS = 420;
+const TUCK_FLAP_DELAY_MS = 440;
+const TUCK_END_MS = 1750;
+const TUCK_FAILSAFE_MS = 2800;
+const TUCK_REDUCED_FOLD_MS = 140;
+const TUCK_REDUCED_RESEAL_MS = 200;
+const TUCK_REDUCED_HOLD_MS = 80;
 
 interface SealMote {
   ox: number;
@@ -80,17 +90,18 @@ function scrollToInstant(y: number): void {
 }
 
 /**
- * "The Candlelit Wax-Break & Letterpress Unfold": a tactile wax crack → 3D
- * envelope flap and real archival sheet emergence → editorial paper unfold.
- * Every animated property is compositor-only (transform/opacity plus one SVG
- * stroke-dashoffset); will-change is scoped strictly to the active phases and
- * removed in the idle reading state. Tuck-back pins the section height and
- * settles the viewport before restoring the sealed envelope so the Wish
- * section never flashes through the frame.
+ * "The Candlelit Wax-Break & Letterpress Unfold" plus its true reverse
+ * "Refold, Tuck & Reseal". Every animated property is compositor-only
+ * (transform/opacity plus one SVG stroke-dashoffset on the opening crack);
+ * will-change is scoped strictly to active phases and removed in idle states.
+ * Tuck-back pins the section height, scrolls the viewport to the #letter stage,
+ * then physically slides the letterhead into the open envelope, folds the 3D
+ * flap shut and presses the wax seal home before restoring the closed state.
  */
 export function LetterSection() {
   const [phase, setPhase] = useState<LetterPhase>('closed');
   const [sheetUp, setSheetUp] = useState(false);
+  const [flapFront, setFlapFront] = useState(false);
   const reducedMotion = useReducedMotion();
 
   const phaseRef = useRef<LetterPhase>('closed');
@@ -161,7 +172,9 @@ export function LetterSection() {
     cancelScroll();
     releasePin();
     releaseLetterDuck();
-    if (phaseRef.current === 'tucking' || phaseRef.current === 'returning') {
+    setFlapFront(false);
+    const current = phaseRef.current;
+    if (current === 'tucking' || current === 'resealing') {
       phaseRef.current = 'closed';
       setPhase('closed');
     }
@@ -176,6 +189,7 @@ export function LetterSection() {
     phaseRef.current = 'unsealing';
     setPhase('unsealing');
     setSheetUp(false);
+    setFlapFront(false);
     try {
       soundEngine.playLetterUnseal();
     } catch {
@@ -210,6 +224,8 @@ export function LetterSection() {
     cancelScroll();
     releaseLetterDuck();
 
+    // Anti-whiplash height lock: the Wish section below cannot slide up into
+    // the viewport while the letter folds away and the scroll runs.
     const section = sectionRef.current;
     if (section && pinPrevMinHeightRef.current === null) {
       pinPrevMinHeightRef.current = section.style.minHeight;
@@ -217,7 +233,7 @@ export function LetterSection() {
     }
 
     try {
-      soundEngine.playLetterTuck();
+      soundEngine.playLetterTuck(reduced ? 'reduced' : 'full');
     } catch {
       // Audio is optional.
     }
@@ -232,6 +248,7 @@ export function LetterSection() {
     phaseRef.current = 'tucking';
     setPhase('tucking');
     setSheetUp(false);
+    setFlapFront(false);
 
     if (reduced || Math.abs(targetY - readScrollY()) < 2) {
       scrollToInstant(targetY);
@@ -265,18 +282,34 @@ export function LetterSection() {
       scrollRafRef.current = window.requestAnimationFrame(tick);
     }
 
-    const outMs = reduced ? TUCK_OUT_REDUCED_MS : TUCK_OUT_MS;
-    const returnMs = reduced ? RETURN_REDUCED_MS : RETURN_MS;
+    const reseal = () => {
+      if (phaseRef.current !== 'tucking' && phaseRef.current !== 'resealing') return;
+      phaseRef.current = 'resealing';
+      setPhase('resealing');
+    };
+    const finish = () => finalizeTuck();
 
+    if (reduced) {
+      schedule(reseal, TUCK_REDUCED_FOLD_MS);
+      schedule(finish, TUCK_REDUCED_FOLD_MS + TUCK_REDUCED_RESEAL_MS + TUCK_REDUCED_HOLD_MS);
+    } else {
+      schedule(reseal, TUCK_RESEAL_AT_MS);
+      // Once the letterhead is in the pocket, move the flap back in front and
+      // begin its 460ms close exactly as the CSS animation delay elapses.
+      schedule(
+        () => {
+          if (phaseRef.current === 'resealing') setFlapFront(true);
+        },
+        TUCK_RESEAL_AT_MS + TUCK_FLAP_DELAY_MS,
+      );
+      schedule(finish, TUCK_END_MS);
+    }
+
+    // Fail-safe: the closed envelope can never stay half-tucked.
     schedule(() => {
-      if (phaseRef.current !== 'tucking') return;
-      phaseRef.current = 'returning';
-      setPhase('returning');
-    }, outMs);
-    schedule(() => {
-      if (phaseRef.current !== 'returning') return;
-      finalizeTuck();
-    }, outMs + returnMs + TUCK_SETTLE_GRACE_MS);
+      const current = phaseRef.current;
+      if (current === 'tucking' || current === 'resealing') finalizeTuck();
+    }, TUCK_FAILSAFE_MS);
   }, [cancelScroll, clearTimers, finalizeTuck, releaseLetterDuck, schedule]);
 
   const tuckAway = useCallback(() => {
@@ -285,16 +318,16 @@ export function LetterSection() {
     performTuck();
   }, [performTuck]);
 
-  // When the sealed envelope glides back in, move focus to it immediately.
+  // The instant the open envelope mounts in the stage, move focus to its
+  // trigger so the next step is obvious (and preserved after the seal lands).
   useLayoutEffect(() => {
-    if (phase !== 'returning') return;
+    if (phase !== 'resealing') return;
     const trigger = triggerRef.current;
-    if (trigger) {
-      try {
-        trigger.focus({ preventScroll: true });
-      } catch {
-        // Focus is best-effort.
-      }
+    if (!trigger) return;
+    try {
+      trigger.focus({ preventScroll: true });
+    } catch {
+      // Focus is best-effort.
     }
   }, [phase]);
 
@@ -332,7 +365,7 @@ export function LetterSection() {
       releaseLetterDuck();
       const current = phaseRef.current;
       if (current === 'unsealing') finishUnseal();
-      else if (current === 'tucking' || current === 'returning') finalizeTuck();
+      else if (current === 'tucking' || current === 'resealing') finalizeTuck();
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
@@ -353,9 +386,20 @@ export function LetterSection() {
   const sealMonogram = `${content.people.from.slice(0, 1)} · ${content.people.to.slice(0, 1)}`;
   const previewStamp = letter.letterStamp.replace(/\s*—\s*/g, ' · ').toUpperCase();
   const isOpening = phase === 'unsealing';
-  const showEnvelope = phase === 'closed' || isOpening || phase === 'returning';
+  const isResealing = phase === 'resealing';
+  const showEnvelope = phase === 'closed' || isOpening || isResealing;
   const showLetter = isOpening || phase === 'opened' || phase === 'tucking';
   const envelopeLabel = isOpening ? letter.envelopeOpening : letter.envelopeAction;
+  const envelopeSceneClass = [
+    'envelope-scene',
+    isOpening ? 'is-opening' : '',
+    sheetUp ? 'is-sheet-up' : '',
+    isResealing ? 'is-resealing' : '',
+    isResealing && flapFront ? 'is-flap-front' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const triggerDisabled = isOpening || isResealing;
 
   return (
     <section
@@ -378,16 +422,14 @@ export function LetterSection() {
           <span className="letter-section__aura" aria-hidden="true" />
 
           {showEnvelope ? (
-            <div
-              className={`envelope-scene${isOpening ? ' is-opening' : ''}${sheetUp ? ' is-sheet-up' : ''}${phase === 'returning' ? ' is-returning' : ''}`}
-              data-reveal
-            >
+            <div className={envelopeSceneClass} data-reveal>
               <button
                 ref={triggerRef}
                 type="button"
                 className="envelope-trigger"
                 onClick={openLetter}
                 disabled={isOpening}
+                aria-disabled={triggerDisabled || undefined}
                 aria-label={envelopeLabel}
                 data-sound="none"
               >
@@ -418,6 +460,7 @@ export function LetterSection() {
                   <span className="envelope__from">{letter.envelopeFrom}</span>
 
                   <span className="envelope__seal-pulse" />
+                  <span className="envelope__seal-reseal-halo" />
                   <span className="envelope__seal">
                     <span className="envelope__seal-wax">
                       <span className="envelope__seal-inner">

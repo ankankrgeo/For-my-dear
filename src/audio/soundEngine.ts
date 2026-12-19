@@ -172,7 +172,8 @@ const LIGHTBOX_SLIDE_DURATION = 0.55;
  * note starts, so the cue never exceeds four sounding voices.
  */
 const LETTER_UNSEAL_DURATION = 2.0;
-const LETTER_TUCK_DURATION = 0.75;
+const LETTER_TUCK_FULL_DURATION = 1.95;
+const LETTER_TUCK_REDUCED_DURATION = 0.8;
 const LETTER_UNSEAL_SHIMMER_DELAY = 0.55;
 const LETTER_UNSEAL_STAGGER = 0.115;
 const LETTER_UNSEAL_NOTES = [
@@ -181,6 +182,21 @@ const LETTER_UNSEAL_NOTES = [
   { frequency: 659.25, attack: 0.045, decay: 0.93, peak: 0.06 },
   { frequency: 987.77, attack: 0.045, decay: 0.82, peak: 0.046 },
 ] as const;
+
+/** Timed to the reverse ritual: fold (0.0s), sheet tuck (0.42s), flap (0.86s), seal (1.32s). */
+const LETTER_TUCK_FULL_NOTES = [
+  { offset: 0, frequency: 659.25, attack: 0.028, decay: 0.26, peak: 0.04 },
+  { offset: 0.2, frequency: 523.25, attack: 0.028, decay: 0.28, peak: 0.042 },
+  { offset: 0.44, frequency: 440, attack: 0.032, decay: 0.32, peak: 0.046 },
+  { offset: 0.74, frequency: 392, attack: 0.034, decay: 0.34, peak: 0.04 },
+] as const;
+const LETTER_TUCK_REDUCED_NOTES = [
+  { offset: 0, frequency: 659.25, attack: 0.028, decay: 0.22, peak: 0.038 },
+  { offset: 0.07, frequency: 523.25, attack: 0.028, decay: 0.24, peak: 0.04 },
+  { offset: 0.14, frequency: 440, attack: 0.03, decay: 0.26, peak: 0.042 },
+] as const;
+
+export type LetterTuckTiming = 'full' | 'reduced';
 
 function getAudioContextCtor(): typeof AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -413,20 +429,68 @@ export class SoundEngine {
     }
   };
 
-  /** Letter tuck-back: ultra-gentle descending two-note close E5 → A4. */
-  playLetterTuck = (): void => {
+  /**
+   * Letter tuck-back: pure-sine descending paper-tuck notes (E5 → C5 → A4 → G4)
+   * timed to the fold, sheet slide and 3D flap close, then a whisper-gentle low
+   * resonant A3/E4 seal settle as the wax presses home at ~1.32s. Max two
+   * overlapping voices, conservative gain, zero-anchored with exact-zero tails.
+   */
+  playLetterTuck = (timing: LetterTuckTiming = 'full'): void => {
     try {
       if (!this.canPlayMicro()) return;
       const ctx = this.ctx;
       const bus = this.sfxBus;
       if (!ctx || !bus || ctx.state !== 'running') return;
-      if (!this.reservePatch(LETTER_TUCK_DURATION)) return;
+      const reduced = timing === 'reduced';
+      if (!this.reservePatch(reduced ? LETTER_TUCK_REDUCED_DURATION : LETTER_TUCK_FULL_DURATION)) return;
 
       this.stopChapterCue();
       const patch = this.createMicroPatch(ctx, bus, true);
-      const t = ctx.currentTime + 0.008;
-      this.microVoice(ctx, patch, t, { frequency: 659.25, attack: 0.03, decay: 0.3, peak: 0.05 });
-      this.microVoice(ctx, patch, t + 0.1, { frequency: 440, attack: 0.035, decay: 0.4, peak: 0.058 });
+      const t = ctx.currentTime + 0.01;
+
+      if (reduced) {
+        LETTER_TUCK_REDUCED_NOTES.forEach((note) => {
+          this.microVoice(ctx, patch, t + note.offset, {
+            frequency: note.frequency,
+            attack: note.attack,
+            decay: note.decay,
+            peak: note.peak,
+          });
+        });
+        this.microVoice(ctx, patch, t + 0.14, {
+          frequency: 220,
+          attack: 0.035,
+          decay: 0.36,
+          peak: 0.05,
+          filterHz: 650,
+        });
+        return;
+      }
+
+      LETTER_TUCK_FULL_NOTES.forEach((note) => {
+        this.microVoice(ctx, patch, t + note.offset, {
+          frequency: note.frequency,
+          attack: note.attack,
+          decay: note.decay,
+          peak: note.peak,
+        });
+      });
+
+      // Act IV wax settle at 1.32s: low resonant A3 + quiet E4 fifth.
+      this.microVoice(ctx, patch, t + 1.32, {
+        frequency: 220,
+        attack: 0.035,
+        decay: 0.48,
+        peak: 0.058,
+        filterHz: 640,
+      });
+      this.microVoice(ctx, patch, t + 1.34, {
+        frequency: 329.63,
+        attack: 0.032,
+        decay: 0.44,
+        peak: 0.032,
+        filterHz: 900,
+      });
     } catch {
       // Optional ritual cue.
     }
