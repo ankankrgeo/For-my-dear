@@ -4,9 +4,16 @@ import { VoiceCard } from './VoiceCard';
 
 export function VoiceNotesSection() {
   const snapshot = useVoiceEngine();
+  const listening = snapshot.status === 'playing';
 
   return (
-    <section id="voice-notes" className="voice" aria-labelledby="voice-title" tabIndex={-1} data-sound-section>
+    <section
+      id="voice-notes"
+      className={`voice${listening ? ' voice--listening' : ''}`}
+      aria-labelledby="voice-title"
+      tabIndex={-1}
+      data-sound-section
+    >
       <div className="container voice__inner">
         <div className="voice__aside">
           <div className="voice__intro" data-reveal>

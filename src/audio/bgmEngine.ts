@@ -29,6 +29,12 @@ const LETTER_DUCK_DOWN_SECONDS = 0.24;
 const LETTER_DUCK_UP_SECONDS = 1.2;
 const LETTER_DUCK_DOWN_TAU = LETTER_DUCK_DOWN_SECONDS / 3;
 const LETTER_DUCK_UP_TAU = LETTER_DUCK_UP_SECONDS / 3;
+/** Wish sky-lantern launch: ~52% of active level, 0.7s down, 1.2s warm swell back. */
+const WISH_DUCK_RATIO = 0.52;
+const WISH_DUCK_DOWN_SECONDS = 0.7;
+const WISH_DUCK_UP_SECONDS = 1.2;
+const WISH_DUCK_DOWN_TAU = WISH_DUCK_DOWN_SECONDS / 3;
+const WISH_DUCK_UP_TAU = WISH_DUCK_UP_SECONDS / 3;
 
 type FadeInKind = 'gesture' | 'restore' | 'show' | 'unmute';
 type FadeOutKind = 'duck' | 'mute' | 'hide';
@@ -75,6 +81,7 @@ export class BgmEngine {
   private revealDucked = false;
   private chapterDucked = false;
   private letterDucked = false;
+  private wishDucked = false;
 
   private stopTimer = 0;
 
@@ -140,6 +147,7 @@ export class BgmEngine {
     if (hidden) {
       this.chapterDucked = false;
       this.letterDucked = false;
+      this.wishDucked = false;
     }
     if (this.hidden === hidden) return;
     this.hidden = hidden;
@@ -254,6 +262,7 @@ export class BgmEngine {
       this.duckSources.size > 0 ||
       this.revealDucked ||
       this.chapterDucked ||
+      this.wishDucked ||
       !this.playing
     ) {
       return;
@@ -263,6 +272,36 @@ export class BgmEngine {
       this.baseTargetLevel(),
       active ? LETTER_DUCK_DOWN_SECONDS : LETTER_DUCK_UP_SECONDS,
       active ? LETTER_DUCK_DOWN_TAU : LETTER_DUCK_UP_TAU,
+    );
+  }
+
+  /**
+   * Wish launch dip: holds the music near ~52% of its active level while the
+   * sky-lantern ascends, then swells back to 100% as the North Star locks in.
+   * Voice notes, the reveal, chapter interludes and mute still win; the flag
+   * resets unconditionally on hide, stop, teardown, and unmount.
+   */
+  triggerWishDuck(active: boolean): void {
+    if (this.wishDucked === active) return;
+    this.wishDucked = active;
+
+    if (
+      !this.started ||
+      this.muted ||
+      this.hidden ||
+      this.duckSources.size > 0 ||
+      this.revealDucked ||
+      this.chapterDucked ||
+      this.letterDucked ||
+      !this.playing
+    ) {
+      return;
+    }
+
+    this.rampLevel(
+      this.baseTargetLevel(),
+      active ? WISH_DUCK_DOWN_SECONDS : WISH_DUCK_UP_SECONDS,
+      active ? WISH_DUCK_DOWN_TAU : WISH_DUCK_UP_TAU,
     );
   }
 
@@ -385,6 +424,7 @@ export class BgmEngine {
   private teardownAudio(): void {
     this.chapterDucked = false;
     this.letterDucked = false;
+    this.wishDucked = false;
     this.clearFallbackRamp(false);
     this.clearStopTimer();
 
@@ -418,6 +458,7 @@ export class BgmEngine {
     if (this.revealDucked) return BGM_LEVEL * REVEAL_DUCK_RATIO;
     if (this.chapterDucked) return BGM_LEVEL * CHAPTER_DUCK_RATIO;
     if (this.letterDucked) return BGM_LEVEL * LETTER_DUCK_RATIO;
+    if (this.wishDucked) return BGM_LEVEL * WISH_DUCK_RATIO;
     return BGM_LEVEL;
   }
 
@@ -449,6 +490,14 @@ export class BgmEngine {
         this.baseTargetLevel(),
         LETTER_DUCK_UP_SECONDS,
         LETTER_DUCK_UP_TAU,
+      );
+      return;
+    }
+    if (this.wishDucked) {
+      this.rampLevel(
+        this.baseTargetLevel(),
+        WISH_DUCK_UP_SECONDS,
+        WISH_DUCK_UP_TAU,
       );
       return;
     }
@@ -646,6 +695,7 @@ export class BgmEngine {
     this.playing = false;
     this.chapterDucked = false;
     this.letterDucked = false;
+    this.wishDucked = false;
     this.clearStopTimer();
     if (this.audio) {
       try {

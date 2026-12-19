@@ -168,20 +168,52 @@
 
 .voice-card {
   position: relative;
+  isolation: isolate;
   min-width: 0;
-  padding: clamp(1.2rem, 2.5vw, 2.15rem) clamp(1.05rem, 2.5vw, 2.2rem) clamp(1.05rem, 2.3vw, 1.8rem);
+  padding: clamp(1.2rem, 2.5vw, 2.15rem) clamp(1.05rem, 2.5vw, 2.2rem) clamp(1.5rem, 2.3vw, 1.8rem);
   border: 1px solid var(--line-dark-soft);
   border-radius: var(--radius-card);
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--ink-850) 90%, var(--gold-500)) 0%, var(--ink-850) 26%, var(--ink-900) 100%);
   box-shadow: var(--shadow-card-dark);
   transition:
-    border-color var(--dur-base) var(--ease-soft),
-    background-color var(--dur-base) var(--ease-soft);
+    opacity 420ms var(--ease-soft),
+    border-color var(--dur-base) var(--ease-soft);
+}
+
+.voice-card > :not(.voice-card__aura) {
+  position: relative;
+  z-index: 1;
+}
+
+.voice-card__aura {
+  position: absolute;
+  inset: -9px;
+  z-index: 0;
+  border-radius: calc(var(--radius-card) + 8px);
+  background:
+    radial-gradient(62% 56% at 50% 42%, rgba(232, 184, 108, 0.14) 0%, transparent 68%),
+    linear-gradient(140deg, rgba(214, 176, 109, 0.18), transparent 46%, rgba(183, 140, 76, 0.12));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 460ms var(--ease-soft);
+}
+
+.voice-card.is-playing .voice-card__aura {
+  opacity: 1;
 }
 
 .voice-card.is-active {
   border-color: color-mix(in srgb, var(--gold-500) 58%, transparent);
+}
+
+/* While a note plays, inactive siblings recede into the darkroom. */
+.voice--listening .voice-card:not(.is-playing) {
+  opacity: 0.72;
+}
+
+.voice--listening .voice-card.is-playing {
+  opacity: 1;
 }
 
 .voice-card__head {
@@ -210,20 +242,49 @@
   font-variant-numeric: tabular-nums;
 }
 
-.voice-card__lamp {
+.voice-card__pilot {
+  position: relative;
+  display: grid;
+  place-items: center;
   width: 7px;
   height: 7px;
   flex: none;
+}
+
+.voice-card__lamp {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background-color: var(--ink-600);
-  transition:
-    background-color var(--dur-base) var(--ease-soft),
-    box-shadow var(--dur-base) var(--ease-soft);
+  transition: background-color 240ms var(--ease-soft);
 }
 
 .voice-card__lamp.is-lit {
-  background-color: var(--gold-400);
-  box-shadow: 0 0 0 3px rgba(214, 176, 109, 0.16);
+  background-color: var(--gold-300);
+}
+
+/* Pre-baked static glow; only its opacity animates. */
+.voice-card__pilot-glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(237, 210, 154, 0.55) 0%,
+    rgba(232, 184, 108, 0.22) 38%,
+    transparent 70%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 320ms var(--ease-soft);
+}
+
+.voice-card__lamp.is-lit + .voice-card__pilot-glow {
+  opacity: 1;
 }
 
 .voice-card__stamp-dot {
@@ -283,13 +344,113 @@
   line-height: 1.58;
 }
 
+/* --- Recessed analog tape window ------------------------------------------ */
+
+.voice-card__deck {
+  position: relative;
+  margin-top: clamp(0.95rem, 2vw, 1.25rem);
+  padding: 0.3rem clamp(0.65rem, 2vw, 0.95rem);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--gold-700) 42%, transparent);
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, rgba(5, 3, 2, 0.62) 0%, rgba(22, 17, 13, 0.88) 58%, rgba(15, 11, 8, 0.94) 100%);
+  box-shadow:
+    inset 0 2px 7px rgba(5, 3, 2, 0.85),
+    inset 0 0 0 1px rgba(243, 233, 216, 0.035);
+}
+
+.voice-card__tape {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Animation stays defined at all times; only play-state toggles, so a pause
+   freezes each reel at its exact current angle. */
+.voice-card__reel {
+  transform-box: view-box;
+  animation: tape-reel-spin 8.5s linear infinite;
+  animation-play-state: paused;
+}
+
+.voice-card__reel--left {
+  transform-origin: 84px 39px;
+}
+
+.voice-card__reel--right {
+  transform-origin: 276px 39px;
+  animation-duration: 6.2s;
+  animation-direction: reverse;
+}
+
+.voice-card.is-playing .voice-card__reel {
+  animation-play-state: running;
+  will-change: transform;
+}
+
+@keyframes tape-reel-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.voice-card__reel-rim {
+  fill: rgba(15, 11, 8, 0.35);
+  stroke: var(--gold-500);
+  stroke-width: 1.4;
+  opacity: 0.9;
+}
+
+.voice-card__reel-pack {
+  fill: color-mix(in srgb, var(--gold-700) 34%, transparent);
+  stroke: color-mix(in srgb, var(--gold-500) 55%, transparent);
+  stroke-width: 1;
+}
+
+.voice-card__reel-spokes {
+  fill: none;
+  stroke: var(--gold-400);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  opacity: 0.74;
+}
+
+.voice-card__reel-hub {
+  fill: var(--gold-400);
+  stroke: var(--gold-500);
+  stroke-width: 1;
+}
+
+.voice-card__reel-pin {
+  fill: var(--ink-950);
+}
+
+.voice-card__tape-path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--gold-500) 58%, transparent);
+  stroke-width: 1;
+}
+
+.voice-card__tape-path--faint {
+  opacity: 0.36;
+}
+
+.voice-card__tape-head {
+  fill: var(--gold-700);
+  opacity: 0.72;
+}
+
 /* --- Player row ----------------------------------------------------------- */
 
 .voice-card__player {
   display: flex;
   align-items: center;
   gap: clamp(0.85rem, 2vw, 1.25rem);
-  margin-top: clamp(1.15rem, 2.4vw, 1.65rem);
+  margin-top: clamp(1rem, 2.2vw, 1.45rem);
 }
 
 .voice-card__play {
@@ -313,7 +474,7 @@
 }
 
 .voice-card__play:active {
-  transform: scale(0.96);
+  transform: scale3d(0.94, 0.94, 1);
 }
 
 .voice-card.is-playing .voice-card__play {
@@ -422,21 +583,32 @@
   min-width: 1px;
   border-radius: 2px;
   background-color: var(--ink-600);
+  transform-origin: center center;
+  transition: background-color 140ms var(--ease-soft);
 }
 
-.waveform__bars--played {
-  clip-path: inset(0 calc(100% - var(--progress, 0%)) 0 0);
-}
-
-.waveform__bars--played .waveform__bar {
+.waveform__bar.is-played {
   background-color: var(--gold-400);
-  box-shadow: 0 0 0 0.5px rgba(237, 210, 154, 0.22);
+}
+
+.waveform.is-playing .waveform__bar {
+  will-change: transform;
+}
+
+.waveform__playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 6px;
+  width: calc(100% - 12px);
+  transform: translate3d(calc(var(--p, 0) * 100%), 0, 0);
+  pointer-events: none;
 }
 
 .waveform__thumb {
   position: absolute;
   top: 50%;
-  left: clamp(5px, var(--progress, 0%), calc(100% - 5px));
+  left: 0;
   width: 11px;
   height: 11px;
   border: 2px solid var(--wax-500);
@@ -445,7 +617,7 @@
   box-shadow: 0 2px 6px rgba(5, 3, 2, 0.65);
   opacity: 0;
   pointer-events: none;
-  transform: translate(-50%, -50%);
+  transform: translate3d(-50%, -50%, 0);
   transition: opacity var(--dur-fast) var(--ease-soft);
 }
 
@@ -456,12 +628,12 @@
   opacity: 1;
 }
 
-.waveform.is-dragging .waveform__bars--played .waveform__bar {
+.waveform.is-dragging .waveform__bar.is-played {
   background-color: var(--gold-300);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .waveform:hover .waveform__bars--base .waveform__bar {
+  .waveform:hover .waveform__bar:not(.is-played) {
     background-color: color-mix(in srgb, var(--ink-600) 74%, var(--gold-400));
   }
 }
@@ -652,6 +824,7 @@
 @media (prefers-reduced-motion: reduce) {
   .voice-card,
   .voice-card__play,
+  .voice-card__aura,
   .voice-card__toggle svg,
   .waveform__thumb {
     transition: none;
@@ -672,8 +845,18 @@
   }
 
   .voice-card.is-playing .voice-card__play::after,
-  .voice__reel.is-spinning .voice__reel-wheel {
+  .voice__reel.is-spinning .voice__reel-wheel,
+  .voice-card__reel {
     animation: none;
+  }
+
+  .voice-card.is-playing .voice-card__reel,
+  .waveform.is-playing .waveform__bar {
+    will-change: auto;
+  }
+
+  .voice-card__pilot-glow {
+    transition: none;
   }
 
   .player-tool:active,

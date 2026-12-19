@@ -68,6 +68,7 @@ interface DemoScheduler {
   pickup: boolean;
   timer: number;
   bus: GainNode | null;
+  analyser: AnalyserNode | null;
   sources: Set<AudioScheduledSourceNode>;
 }
 
@@ -98,6 +99,7 @@ export class VoiceEngine {
   private ctxUnavailable = false;
   private audio: HTMLAudioElement | null = null;
   private demo: DemoScheduler | null = null;
+  private demoAnalyser: AnalyserNode | null = null;
   private rafId = 0;
   private lastEmittedPos = 0;
   private token = 0;
@@ -230,6 +232,18 @@ export class VoiceEngine {
     if (this.audio) this.audio.playbackRate = normalized;
     if (wasDemoPlaying) this.resetDemoAnchor(pos, false);
     this.emit();
+  }
+
+  /**
+   * Optional tap for the live waveform: returns the analyser sitting on the
+   * synthesized demo bus only. Real-file playback stays on the untouched
+   * HTMLAudioElement path (no MediaElementSource, so mobile unlock and CORS
+   * behavior never change) and callers fall back to the harmonic envelope.
+   */
+  getDemoAnalyser(): AnalyserNode | null {
+    if (this.status !== 'playing' || !this.demo) return null;
+    const analyser = this.demoAnalyser;
+    return analyser && analyser.context.state !== 'closed' ? analyser : null;
   }
 
   /* ----------------------------- playback -------------------------------- */
@@ -460,13 +474,30 @@ export class VoiceEngine {
 
     const ctx = this.ctx && this.ctx.state !== 'closed' ? this.ctx : null;
     let bus: GainNode | null = null;
+    let analyser: AnalyserNode | null = null;
     if (ctx) {
       try {
         bus = ctx.createGain();
         bus.gain.value = 0.74;
-        bus.connect(ctx.destination);
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 64;
+        analyser.smoothingTimeConstant = 0.82;
+        bus.connect(analyser);
+        analyser.connect(ctx.destination);
       } catch {
-        bus = null;
+        analyser = null;
+        try {
+          bus?.disconnect();
+        } catch {
+          // The partial graph is already released.
+        }
+        try {
+          bus = ctx.createGain();
+          bus.gain.value = 0.74;
+          bus.connect(ctx.destination);
+        } catch {
+          bus = null;
+        }
       }
     }
 
@@ -479,9 +510,11 @@ export class VoiceEngine {
       pickup: true,
       timer: 0,
       bus,
+      analyser,
       sources: new Set(),
     };
     this.demo = scheduler;
+    this.demoAnalyser = analyser;
     this.status = 'playing';
     this.lastEmittedPos = runtime.position;
     this.emit();
@@ -618,6 +651,7 @@ export class VoiceEngine {
     const scheduler = this.demo;
     if (!scheduler) return;
     this.demo = null;
+    this.demoAnalyser = null;
     window.clearInterval(scheduler.timer);
 
     scheduler.sources.forEach((source) => {
@@ -635,6 +669,7 @@ export class VoiceEngine {
     scheduler.sources.clear();
 
     const bus = scheduler.bus;
+    const analyser = scheduler.analyser;
     const ctx = this.ctx;
     if (bus && ctx && ctx.state !== 'closed') {
       try {
@@ -650,10 +685,22 @@ export class VoiceEngine {
         } catch {
           // Already disconnected.
         }
+        try {
+          analyser?.disconnect();
+        } catch {
+          // Already disconnected.
+        }
       }, 160);
-    } else if (bus) {
+    } else {
+      if (bus) {
+        try {
+          bus.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+      }
       try {
-        bus.disconnect();
+        analyser?.disconnect();
       } catch {
         // Already disconnected.
       }

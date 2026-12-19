@@ -183,6 +183,36 @@ const LETTER_UNSEAL_NOTES = [
   { frequency: 987.77, attack: 0.045, decay: 0.82, peak: 0.046 },
 ] as const;
 
+/**
+ * Analog tape transport cues: two pure-sine layers each, routed straight to
+ * the SFX bus (no delay tail) so each detent click stays under ~60 ms. Every
+ * envelope anchors at zero, lands linearly on exact zero over 38 ms, stops
+ * 40 ms later, and disconnects on ended.
+ */
+const TAPE_PLAY_DURATION = 0.12;
+const TAPE_STOP_DURATION = 0.12;
+const TAPE_PLAY_VOICES = [
+  { frequency: 220, attack: 0.003, decay: 0.055, peak: 0.034, filterHz: 1100 },
+  { frequency: 587.33, attack: 0.002, decay: 0.05, peak: 0.015, filterHz: 2400 },
+] as const;
+const TAPE_STOP_VOICES = [
+  { frequency: 164.81, attack: 0.003, decay: 0.062, peak: 0.036, filterHz: 900 },
+  { frequency: 392, attack: 0.002, decay: 0.05, peak: 0.014, filterHz: 1800 },
+] as const;
+
+/**
+ * Wish sky-lantern launch: A-minor/add9 celestial swell (A4 → E5 → A5 → B5)
+ * staggered across ignition and star-lock into the shared warm filter and
+ * stereo micro-delay. Pure sine, four voices max, zero-anchored envelopes.
+ */
+const WISH_LAUNCH_DURATION = 3.45;
+const WISH_LAUNCH_NOTES = [
+  { offset: 0, frequency: 440, attack: 0.05, decay: 0.95, peak: 0.062 },
+  { offset: 0.16, frequency: 659.25, attack: 0.045, decay: 0.88, peak: 0.05 },
+  { offset: 0.32, frequency: 880, attack: 0.045, decay: 0.82, peak: 0.04 },
+  { offset: 2.38, frequency: 987.77, attack: 0.05, decay: 0.82, peak: 0.038 },
+] as const;
+
 /** Timed to the reverse ritual: fold (0.0s), sheet tuck (0.42s), flap (0.86s), seal (1.32s). */
 const LETTER_TUCK_FULL_NOTES = [
   { offset: 0, frequency: 659.25, attack: 0.028, decay: 0.26, peak: 0.04 },
@@ -490,6 +520,73 @@ export class SoundEngine {
         decay: 0.44,
         peak: 0.032,
         filterHz: 900,
+      });
+    } catch {
+      // Optional ritual cue.
+    }
+  };
+
+  /**
+   * Whisper-soft tape transport detent for starting a voice card. Pure sine
+   * only, two voices, conservative gain, direct to the SFX bus.
+   */
+  playTapePlay = (): void => {
+    try {
+      if (!this.canPlayMicro()) return;
+      const ctx = this.ctx;
+      const bus = this.sfxBus;
+      if (!ctx || !bus || ctx.state !== 'running') return;
+      if (!this.reservePatch(TAPE_PLAY_DURATION)) return;
+      const patch = this.createMicroPatch(ctx, bus, false);
+      const t = ctx.currentTime + 0.006;
+      TAPE_PLAY_VOICES.forEach((voice) => {
+        this.microVoice(ctx, patch, t, voice);
+      });
+    } catch {
+      // Optional tactile cue.
+    }
+  };
+
+  /** Soft tape brake detent for pausing a voice card. Pure sine, two voices. */
+  playTapeStop = (): void => {
+    try {
+      if (!this.canPlayMicro()) return;
+      const ctx = this.ctx;
+      const bus = this.sfxBus;
+      if (!ctx || !bus || ctx.state !== 'running') return;
+      if (!this.reservePatch(TAPE_STOP_DURATION)) return;
+      const patch = this.createMicroPatch(ctx, bus, false);
+      const t = ctx.currentTime + 0.006;
+      TAPE_STOP_VOICES.forEach((voice) => {
+        this.microVoice(ctx, patch, t, voice);
+      });
+    } catch {
+      // Optional tactile cue.
+    }
+  };
+
+  /**
+   * Wish launch: quiet ascending A-minor/add9 chimes (A4 → E5 → A5 → B5)
+   * staggered across ignition and star-lock into the shared warm filter and
+   * stereo micro-delay. Pure sine only, max four voices.
+   */
+  playWishLaunch = (): void => {
+    try {
+      if (!this.canPlayMicro()) return;
+      const ctx = this.ctx;
+      const bus = this.sfxBus;
+      if (!ctx || !bus || ctx.state !== 'running') return;
+      if (!this.reservePatch(WISH_LAUNCH_DURATION)) return;
+      this.stopChapterCue();
+      const patch = this.createMicroPatch(ctx, bus, true);
+      const t = ctx.currentTime + 0.01;
+      WISH_LAUNCH_NOTES.forEach((note) => {
+        this.microVoice(ctx, patch, t + note.offset, {
+          frequency: note.frequency,
+          attack: note.attack,
+          decay: note.decay,
+          peak: note.peak,
+        });
       });
     } catch {
       // Optional ritual cue.

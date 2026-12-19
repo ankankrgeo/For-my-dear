@@ -1,4 +1,5 @@
 import { memo, useState, type CSSProperties } from 'react';
+import { soundEngine } from '../audio/soundEngine';
 import {
   PEAK_COUNT,
   createFallbackPeaks,
@@ -22,6 +23,46 @@ interface VoiceCardProps {
   status: VoiceEngineStatus;
   rate: number;
 }
+
+/**
+ * Recessed darkroom tape window: two brass-hub reels joined by a hairline
+ * magnetic tape path. Rotation is pure CSS (transform only) and stays defined
+ * at all times with animation-play-state toggled, so pause freezes the reels
+ * at their exact current angle instead of snapping back to 0deg.
+ */
+const TapeDeck = memo(function TapeDeck() {
+  return (
+    <div className="voice-card__deck" aria-hidden="true">
+      <svg className="voice-card__tape" viewBox="0 0 360 78" focusable="false">
+        <path className="voice-card__tape-path" d="M110 39 C150 66 210 66 250 39" />
+        <path className="voice-card__tape-path voice-card__tape-path--faint" d="M110 39 C150 30 210 30 250 39" />
+        <rect className="voice-card__tape-head" x="167" y="58" width="26" height="9" rx="2" />
+
+        <g className="voice-card__reel voice-card__reel--left">
+          <circle className="voice-card__reel-rim" cx="84" cy="39" r="26" />
+          <circle className="voice-card__reel-pack" cx="84" cy="39" r="20" />
+          <path
+            className="voice-card__reel-spokes"
+            d="M84 18 V29 M84 49 V60 M63 39 H74 M94 39 H105 M69.1 24.1 L76.9 31.9 M91.1 46.1 L98.9 53.9 M98.9 24.1 L91.1 31.9 M76.9 46.1 L69.1 53.9"
+          />
+          <circle className="voice-card__reel-hub" cx="84" cy="39" r="7.5" />
+          <circle className="voice-card__reel-pin" cx="84" cy="39" r="2.2" />
+        </g>
+
+        <g className="voice-card__reel voice-card__reel--right">
+          <circle className="voice-card__reel-rim" cx="276" cy="39" r="26" />
+          <circle className="voice-card__reel-pack" cx="276" cy="39" r="16" />
+          <path
+            className="voice-card__reel-spokes"
+            d="M276 18 V29 M276 49 V60 M255 39 H266 M286 39 H297 M261.1 24.1 L268.9 31.9 M283.1 46.1 L290.9 53.9 M290.9 24.1 L283.1 31.9 M268.9 46.1 L261.1 53.9"
+          />
+          <circle className="voice-card__reel-hub" cx="276" cy="39" r="7.5" />
+          <circle className="voice-card__reel-pin" cx="276" cy="39" r="2.2" />
+        </g>
+      </svg>
+    </div>
+  );
+});
 
 /**
  * Memoised on primitive playback values, so only the active card re-renders on
@@ -49,16 +90,39 @@ export const VoiceCard = memo(function VoiceCard({
 
   const playLabel = `${isPlaying ? content.ui.pauseNote : content.ui.playNote}: ${note.title}`;
 
+  const handlePlayToggle = () => {
+    if (isPlaying) {
+      voiceEngine.toggle(note.id);
+      try {
+        soundEngine.playTapeStop();
+      } catch {
+        // The tape detent is optional; playback still toggles.
+      }
+      return;
+    }
+    try {
+      soundEngine.playTapePlay();
+    } catch {
+      // The tape detent is optional; playback still toggles.
+    }
+    voiceEngine.toggle(note.id);
+  };
+
   return (
     <article
       className={`voice-card ${isActive ? 'is-active' : ''} ${isPlaying ? 'is-playing' : ''}`}
       data-reveal
       style={{ '--reveal-delay': `${(index % 3) * 70}ms` } as CSSProperties}
     >
+      <span className="voice-card__aura" aria-hidden="true" />
+
       <header className="voice-card__head">
         <div className="voice-card__heading">
           <p className="voice-card__stamp">
-            <span className={`voice-card__lamp ${isActive ? 'is-lit' : ''}`} aria-hidden="true" />
+            <span className="voice-card__pilot" aria-hidden="true">
+              <span className={`voice-card__lamp ${isPlaying ? 'is-lit' : ''}`} />
+              <span className="voice-card__pilot-glow" />
+            </span>
             <span>{content.ui.voiceNotePrefix} {note.number}</span>
             <span className="voice-card__stamp-dot" aria-hidden="true" />
             <time dateTime={note.date}>{formatLongDate(note.date)}</time>
@@ -73,13 +137,16 @@ export const VoiceCard = memo(function VoiceCard({
 
       <p className="voice-card__summary">{note.summary}</p>
 
+      <TapeDeck />
+
       <div className="voice-card__player">
         <button
           type="button"
           className="voice-card__play"
-          onClick={() => voiceEngine.toggle(note.id)}
+          onClick={handlePlayToggle}
           aria-label={playLabel}
           aria-busy={isLoading || undefined}
+          data-sound="none"
         >
           {isLoading ? (
             <span className="voice-card__spinner" aria-hidden="true" />
@@ -91,7 +158,14 @@ export const VoiceCard = memo(function VoiceCard({
         </button>
 
         <div className="voice-card__track">
-          <WaveformScrubber noteId={note.id} title={note.title} peaks={peaks} duration={duration} position={position} />
+          <WaveformScrubber
+            noteId={note.id}
+            title={note.title}
+            peaks={peaks}
+            duration={duration}
+            position={position}
+            isPlaying={isPlaying}
+          />
           <div className="voice-card__timers" aria-hidden="true">
             <span className="voice-card__elapsed">{formatDuration(position)}</span>
             <span className="voice-card__remaining">−{formatDuration(Math.max(0, duration - position))}</span>

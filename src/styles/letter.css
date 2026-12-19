@@ -2026,3 +2026,680 @@
     opacity: 1;
   }
 }
+
+/* ==========================================================================
+   Wish stage finale — analog sky-lantern launch and kept North Star keepsake
+   Compositor-only: transform, opacity and SVG stroke-dashoffset only.
+   ========================================================================== */
+
+.wish-card {
+  --wish-pad: clamp(1.3rem, 3.4vw, 2.4rem);
+  padding: 0;
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.wish-card.is-composing {
+  border-radius: 4px 6px 4px 7px / 6px 4px 7px 4px;
+}
+
+.wish-card.is-launching,
+.wish-card.is-sealed {
+  border-color: color-mix(in srgb, var(--gold-500) 55%, transparent);
+}
+
+.wish-card.is-launching::before,
+.wish-card.is-sealed::before {
+  border-color: color-mix(in srgb, var(--gold-500) 30%, transparent);
+}
+
+.wish-card__frame {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 31rem;
+  padding: var(--wish-pad);
+}
+
+.wish-card__form,
+.wish-card__sealed {
+  position: relative;
+  z-index: 2;
+  animation: none;
+}
+
+.wish-card__sealed {
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+
+.wish-card__night {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(1.2px 1.2px at 16% 20%, rgba(251, 243, 228, 0.72) 0%, transparent 62%),
+    radial-gradient(1px 1px at 74% 14%, rgba(237, 210, 154, 0.56) 0%, transparent 62%),
+    radial-gradient(1px 1px at 28% 66%, rgba(251, 243, 228, 0.42) 0%, transparent 64%),
+    radial-gradient(1.4px 1.4px at 86% 58%, rgba(237, 210, 154, 0.5) 0%, transparent 62%),
+    radial-gradient(1px 1px at 58% 32%, rgba(251, 243, 228, 0.36) 0%, transparent 64%),
+    radial-gradient(1px 1px at 44% 84%, rgba(237, 210, 154, 0.34) 0%, transparent 64%),
+    radial-gradient(120% 92% at 50% 0%, #1b1938 0%, #13112b 34%, #0b0919 68%, #07060f 100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 650ms var(--ease-soft);
+}
+
+.wish-card.is-launching .wish-card__night,
+.wish-card.is-sealed .wish-card__night {
+  opacity: 1;
+}
+
+/* --- Stationery crest & ceremonial action -------------------------------- */
+
+.wish-card__crest {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.85rem;
+  color: color-mix(in srgb, var(--gold-700) 62%, transparent);
+  pointer-events: none;
+}
+
+.wish-card__crest svg {
+  display: block;
+}
+
+.wish-card__submit {
+  min-height: 50px;
+  white-space: normal;
+}
+
+.wish-card__submit:active:not(:disabled) {
+  transform: scale3d(0.96, 0.96, 1);
+}
+
+/* --- Launch overlay (unmounted once the star locks) ---------------------- */
+
+.wish-launch {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.wish-launch__ignite {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 16rem;
+  height: 13rem;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 239, 198, 0.92) 0%,
+    rgba(240, 190, 108, 0.5) 36%,
+    rgba(214, 160, 80, 0.14) 66%,
+    transparent 100%
+  );
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0) scale3d(0.35, 0.35, 1);
+  animation: wish-ignite 850ms var(--ease-out) both;
+  will-change: transform, opacity;
+}
+
+@keyframes wish-ignite {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(0.35, 0.35, 1);
+  }
+  32% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.05, 1.05, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.5, 1.5, 1);
+  }
+}
+
+.wish-launch__slip {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  display: -webkit-box;
+  width: min(74%, 19rem);
+  padding: 1.1rem 1.3rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--gold-500) 55%, transparent);
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--paper-50), var(--paper-100));
+  color: var(--text-on-paper);
+  font-family: var(--font-hand);
+  font-size: 1.18rem;
+  line-height: 1.5;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  box-shadow: 0 18px 34px -22px rgba(5, 3, 2, 0.8);
+  opacity: 0;
+  transform-origin: 50% 50%;
+  animation: wish-slip-fold 860ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes wish-slip-fold {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(0.94, 0.94, 1) rotate(-1.5deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale3d(1, 1, 1) rotate(0deg);
+  }
+  62% {
+    opacity: 1;
+    transform: translate3d(-50%, -52%, 0) scale3d(0.92, 0.84, 1) rotate(-1.2deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -62%, 0) scale3d(0.34, 0.16, 1) rotate(2deg);
+  }
+}
+
+.wish-launch__halo {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--wish-pad) + 6rem);
+  width: 16rem;
+  height: 16rem;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 240, 204, 0.5) 0%,
+    rgba(237, 210, 154, 0.24) 32%,
+    rgba(214, 176, 109, 0.08) 56%,
+    transparent 72%
+  );
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0) scale3d(0.6, 0.6, 1);
+  animation: wish-halo-bloom 820ms var(--ease-out) 2380ms both;
+  will-change: transform, opacity;
+}
+
+@keyframes wish-halo-bloom {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(0.6, 0.6, 1);
+  }
+  32% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.1, 1.1, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.8, 1.8, 1);
+  }
+}
+
+.wish-embers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.wish-ember {
+  position: absolute;
+  left: 50%;
+  bottom: calc(4% + var(--oy, 0px));
+  width: var(--size, 3px);
+  height: var(--size, 3px);
+  margin-left: var(--ox, 0px);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff2cd 0%, #edd29a 42%, rgba(214, 176, 109, 0) 74%);
+  opacity: 0;
+  transform: translate3d(0, 0, 0);
+  animation: wish-ember-rise var(--dur, 1500ms) linear var(--delay, 900ms) both;
+  will-change: transform, opacity;
+}
+
+@keyframes wish-ember-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale3d(0.6, 0.6, 1);
+  }
+  12% {
+    opacity: var(--peak, 0.7);
+  }
+  70% {
+    opacity: 0.32;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dx, 0px), var(--dy, -260px), 0) scale3d(0.25, 0.25, 1);
+  }
+}
+
+.wish-lantern-wrap {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--wish-pad) + 6rem);
+  width: 92px;
+  height: 132px;
+  margin-top: -66px;
+  transform-origin: 50% 50%;
+  opacity: 0;
+  animation: wish-lantern-rise 2050ms cubic-bezier(0.22, 0.61, 0.36, 1) 720ms both;
+  will-change: transform, opacity;
+}
+
+.wish-lantern {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.wish-lantern__rib {
+  fill: none;
+  stroke: var(--gold-500);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  opacity: 0.78;
+}
+
+.wish-lantern__rim {
+  fill: rgba(15, 11, 8, 0.22);
+  stroke: var(--gold-400);
+  stroke-width: 1.8;
+}
+
+.wish-lantern__flame {
+  fill: #fff3cf;
+}
+
+.wish-lantern__wick {
+  fill: var(--wax-600);
+}
+
+@keyframes wish-lantern-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(calc(-50% + 6px), 18.5rem, 0) rotate(-2deg) scale3d(1, 1, 1);
+  }
+  8% {
+    opacity: 1;
+  }
+  20% {
+    transform: translate3d(calc(-50% + 16px), 14.6rem, 0) rotate(3deg) scale3d(0.92, 0.92, 1);
+  }
+  38% {
+    transform: translate3d(calc(-50% - 14px), 10.4rem, 0) rotate(-3deg) scale3d(0.82, 0.82, 1);
+  }
+  55% {
+    transform: translate3d(calc(-50% + 10px), 6.4rem, 0) rotate(2.6deg) scale3d(0.72, 0.72, 1);
+  }
+  72% {
+    transform: translate3d(calc(-50% - 8px), 2.8rem, 0) rotate(-1.8deg) scale3d(0.58, 0.58, 1);
+  }
+  88% {
+    opacity: 1;
+    transform: translate3d(calc(-50% + 3px), 0.5rem, 0) rotate(0.8deg) scale3d(0.44, 0.44, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, 0, 0) rotate(0deg) scale3d(0.36, 0.36, 1);
+  }
+}
+
+/* --- Kept North Star keepsake -------------------------------------------- */
+
+.wish-kept__sky {
+  position: relative;
+  flex: none;
+  height: 12rem;
+  margin-top: 0.15rem;
+}
+
+.wish-kept__constellation {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.wish-kept__constellation path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--gold-400) 36%, transparent);
+  stroke-width: 1;
+}
+
+.wish-kept__constellation circle {
+  fill: var(--gold-300);
+  opacity: 0.65;
+}
+
+.wish-kept__star-halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9.5rem;
+  height: 9.5rem;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 240, 204, 0.42) 0%,
+    rgba(237, 210, 154, 0.18) 34%,
+    transparent 70%
+  );
+  opacity: 0.72;
+  transform: translate3d(-50%, -50%, 0);
+  pointer-events: none;
+  animation: wish-star-shimmer 5.8s ease-in-out infinite;
+}
+
+.wish-kept__star {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4.6rem;
+  height: 4.6rem;
+  color: var(--gold-300);
+  transform: translate3d(-50%, -50%, 0);
+}
+
+.wish-kept__star svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+@keyframes wish-star-shimmer {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+.wish-card.is-launching .wish-kept__constellation {
+  opacity: 0;
+  animation: wish-constellation-in 620ms ease 2420ms both;
+}
+
+.wish-card.is-launching .wish-kept__star-halo {
+  opacity: 0;
+  animation: wish-star-halo-in 700ms ease-out 2380ms both;
+}
+
+.wish-card.is-launching .wish-kept__star {
+  animation: wish-star-lock 620ms cubic-bezier(0.22, 1, 0.36, 1) 2420ms both;
+}
+
+.wish-card.is-launching .wish-kept__sky,
+.wish-card.is-launching .wish-card__sealed > * {
+  will-change: transform, opacity;
+}
+
+@keyframes wish-constellation-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes wish-star-halo-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(0.6, 0.6, 1);
+  }
+  45% {
+    opacity: 0.95;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.35, 1.35, 1);
+  }
+  100% {
+    opacity: 0.72;
+    transform: translate3d(-50%, -50%, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes wish-star-lock {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(0.6, 0.6, 1) rotate(-16deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.24, 1.24, 1) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale3d(1, 1, 1) rotate(0deg);
+  }
+}
+
+.wish-card.is-launching .wish-card__top--sealed {
+  animation: wish-kept-rise 360ms var(--ease-out) 2580ms both;
+}
+
+.wish-card.is-launching .wish-card__sealed-prompt {
+  animation: wish-kept-rise 380ms var(--ease-out) 2620ms both;
+}
+
+.wish-card.is-launching .wish-card__wish {
+  animation: wish-kept-rise 400ms var(--ease-out) 2660ms both;
+}
+
+.wish-card.is-launching .wish-card__archive-stamp {
+  animation: wish-kept-rise 380ms var(--ease-out) 2720ms both;
+}
+
+.wish-card.is-launching .wish-card__sealed-meta,
+.wish-card.is-launching .wish-card__sealed-note {
+  animation: wish-kept-rise 380ms var(--ease-out) 2760ms both;
+}
+
+.wish-card.is-launching .wish-card__sealed-actions {
+  animation: wish-kept-rise 380ms var(--ease-out) 2800ms both;
+}
+
+@keyframes wish-kept-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.wish-card__sealed .wish-card__stamp {
+  color: var(--text-on-dark-soft);
+}
+
+.wish-card__sealed .wish-card__stamp-dot {
+  background-color: var(--gold-400);
+}
+
+.wish-card__kept-crest {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.4rem;
+  height: 2.4rem;
+  padding: 0 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--gold-500) 55%, transparent);
+  border-radius: var(--radius-pill);
+  color: var(--gold-300);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+
+.wish-card__sealed .wish-card__sealed-prompt {
+  margin-top: 0.35rem;
+  color: var(--gold-300);
+  letter-spacing: 0.1em;
+  text-align: center;
+}
+
+.wish-card__sealed .wish-card__wish {
+  margin-top: 0.55rem;
+  color: var(--paper-50);
+  font-family: var(--font-serif);
+  font-size: clamp(1.2rem, 1.08rem + 0.55vw, 1.5rem);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.6;
+  text-align: center;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.wish-card__sealed .wish-card__wish::before {
+  content: '\201C';
+  display: inline;
+  width: auto;
+  height: auto;
+  margin: 0 0.08em 0 0;
+  background: none;
+  color: var(--gold-400);
+  font-family: var(--font-display);
+  font-size: 1.3em;
+  font-style: normal;
+  line-height: 1;
+  vertical-align: -0.08em;
+}
+
+.wish-card__sealed .wish-card__wish::after {
+  content: '\201D';
+  display: inline;
+  margin-left: 0.08em;
+  color: var(--gold-400);
+  font-family: var(--font-display);
+  font-size: 1.3em;
+  font-style: normal;
+  line-height: 1;
+  vertical-align: -0.08em;
+}
+
+.wish-card__archive-stamp {
+  margin-top: 1rem;
+  color: var(--gold-300);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.16em;
+  text-align: center;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.wish-card__sealed .wish-card__sealed-meta {
+  margin-top: 0.6rem;
+  color: var(--text-on-dark-soft);
+  text-align: center;
+}
+
+.wish-card__sealed .wish-card__sealed-meta time {
+  color: var(--paper-50);
+}
+
+.wish-card__sealed .wish-card__sealed-note {
+  margin-top: 0.3rem;
+  color: var(--text-on-dark-faint);
+  text-align: center;
+}
+
+.wish-card__sealed .wish-card__sealed-actions {
+  justify-content: center;
+  gap: 0.55rem 0.6rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top-color: color-mix(in srgb, var(--gold-500) 24%, transparent);
+}
+
+.wish-card__sealed .wish-kept__action {
+  border-color: color-mix(in srgb, var(--gold-500) 55%, transparent);
+  background-color: rgba(15, 11, 8, 0.28);
+  color: var(--paper-50);
+}
+
+.wish-card__sealed .wish-kept__action--quiet {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--text-on-dark-soft);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wish-card__sealed .wish-kept__action:hover {
+    border-color: var(--gold-400);
+    background-color: color-mix(in srgb, var(--gold-500) 20%, transparent);
+    color: var(--paper-50);
+  }
+
+  .wish-card__sealed .wish-kept__action--quiet:hover {
+    border-color: transparent;
+    background-color: rgba(243, 233, 216, 0.08);
+    color: var(--paper-50);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wish-card__night {
+    transition: opacity 350ms ease;
+  }
+
+  .wish-launch {
+    display: none !important;
+  }
+
+  .wish-card__sealed {
+    animation: none;
+  }
+
+  .wish-card.is-launching .wish-card__sealed {
+    animation: wish-kept-fade 350ms ease both;
+  }
+
+  .wish-card.is-launching .wish-card__sealed > *,
+  .wish-card.is-launching .wish-kept__constellation,
+  .wish-card.is-launching .wish-kept__star-halo,
+  .wish-card.is-launching .wish-kept__star {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    will-change: auto;
+  }
+
+  .wish-card.is-launching .wish-kept__star {
+    transform: translate3d(-50%, -50%, 0) !important;
+  }
+
+  .wish-card.is-launching .wish-kept__star-halo {
+    transform: translate3d(-50%, -50%, 0) !important;
+    opacity: 0.72 !important;
+  }
+
+  .wish-kept__star-halo {
+    animation: none;
+    opacity: 0.72;
+  }
+
+  .wish-card.is-launching .wish-kept__sky,
+  .wish-card.is-launching .wish-card__sealed > * {
+    will-change: auto;
+  }
+}
