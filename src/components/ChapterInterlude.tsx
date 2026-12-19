@@ -52,14 +52,69 @@ export const CHAPTER_META: Record<ChapterId, ChapterMeta> = {
 
 const CHAPTER_ORDER: readonly ChapterId[] = ['memories', 'voices', 'letter', 'wish'];
 
-const SETTLE_MS = 100;
+const SETTLE_MS = 90;
 const FAILSAFE_MS = 2800;
 const SKIP_MS = 200;
 const EXIT_GRACE_MS = 20;
 const POSITION_DELAY_MS = 180;
 const FOCUS_DELAY_MS = 430;
 
+/* Real section-bounds entry thresholds (fractions of viewport height). */
+const ENTRY_RATIO = 0.68;
+const SETTLE_ENTRY_RATIO = 0.72;
+const EXIT_RATIO = 0.25;
+const BYPASS_RATIO = 0.1;
+const INITIAL_PASSED_RATIO = 0.2;
+/** Above this instantaneous scroll speed, defer entry until scroll settles. */
+const FAST_SCROLL_PX_PER_SEC = 2200;
+const FRAME_FALLBACK_MS = 16;
+
 const JUMP_EVENT = 'keepsake:chapter-jump';
+const SCROLL_LOCK_CLASS = 'chapter-scroll-lock';
+
+let rootScrollLocked = false;
+let rootScrollAnchor = 0;
+
+function readScrollY(): number {
+  if (typeof window === 'undefined') return 0;
+  return window.scrollY || window.pageYOffset || 0;
+}
+
+/**
+ * Locks the document scroller while a fullscreen chapter sheet owns the stage.
+ * The class-based lock outranks transient inline overflow from other overlays
+ * (ContentsSheet), and the anchor lets unlock restore the exact position with
+ * zero scroll jump if the browser shifted scroll while overflow was clipped.
+ */
+function lockRootScroll(): void {
+  if (typeof document === 'undefined' || rootScrollLocked) return;
+  rootScrollLocked = true;
+  rootScrollAnchor = readScrollY();
+  document.documentElement.classList.add(SCROLL_LOCK_CLASS);
+}
+
+function syncRootScrollAnchor(): void {
+  if (!rootScrollLocked) return;
+  rootScrollAnchor = readScrollY();
+}
+
+function unlockRootScroll(): void {
+  if (typeof document === 'undefined' || !rootScrollLocked) return;
+  rootScrollLocked = false;
+  const html = document.documentElement;
+  const current = readScrollY();
+  if (Math.abs(current - rootScrollAnchor) > 1) {
+    const previous = html.style.scrollBehavior;
+    html.style.scrollBehavior = 'auto';
+    try {
+      window.scrollTo(0, rootScrollAnchor);
+    } catch {
+      // Unlocking still proceeds if restoration is restricted.
+    }
+    html.style.scrollBehavior = previous;
+  }
+  html.classList.remove(SCROLL_LOCK_CLASS);
+}
 
 interface ChapterJumpDetail {
   chapter: ChapterId;
@@ -264,11 +319,12 @@ interface ChapterInterludeProps {
 
 /**
  * Fullscreen symbolic chapter interludes layered above the keepsake and below
- * SiteIntro / MidnightReveal. Scroll triggers are once per chapter per session,
- * dwell 100ms after scrolling settles (so a fling only plays the chapter it
- * lands on), and never run while intro, reveal, lightbox, or reduced motion
- * hold the stage. Every active interlude owns a 2.8s fail-safe teardown and
- * releases the BGM duck unconditionally on skip, finish, hide, or unmount.
+ * SiteIntro / MidnightReveal. Triggers watch the real chapter <section> boxes:
+ * normal downward scroll fires as soon as a header crosses 68% of the viewport,
+ * fast flings settle after 90ms onto the unplayed section that owns the screen,
+ * and an in-memory Set keeps every chapter to once per session. Every active
+ * interlude locks root scrolling, owns a 2.8s fail-safe teardown, and releases
+ * the BGM duck unconditionally on skip, finish, hide, or unmount.
  */
 export function ChapterInterlude({ enabled }: ChapterInterludeProps) {
   const reducedMotion = useReducedMotion();
@@ -325,7 +381,7 @@ export function ChapterInterlude({ enabled }: ChapterInterludeProps) {
     } catch {
       offset = 0;
     }
-    const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - offset);
+    const top = Math.max(0, el.getBoundingClientRect().top + readScrollY() - offset);
     const html = document.documentElement;
     const previous = html.style.scrollBehavior;
     html.style.scrollBehavior = 'auto';
@@ -335,6 +391,7 @@ export function ChapterInterlude({ enabled }: ChapterInterludeProps) {
       // The interlude still plays even if scroll positioning is restricted.
     }
     html.style.scrollBehavior = previous;
+    syncRootScrollAnchor();
   }, []);
 
   const applyPendingFocus = useCallback(() => {
@@ -372,6 +429,7 @@ export function ChapterInterlude({ enabled }: ChapterInterludeProps) {
       }
       activeRef.current = null;
       setActive(null);
+      unlockRootScroll();
     },
     [clearExitTimers, commitPendingPosition],
   );
@@ -440,6 +498,9 @@ export function ChapterInterlude({ enabled }: ChapterInterludeProps) {
         }
       }
 
+      // Freeze the page behind the veil before the browser paints the sheet so
+      // leftover mobile momentum cannot slide the section header away.
+      lockRootScroll();
       playedChapters.add(chapter);
       const meta = CHAPTER_META[chapter];
       const id = seqRef.current + 1;
@@ -530,6 +591,7 @@ export function ChapterInterlude({ enabled }: ChapterInterludeProps) {
         focusTimerRef.current = 0;
       }
       pendingSectionRef.current = null;
+      unlockRootScroll();
       try {
         bgmEngine.triggerChapterDuck(false);
         soundEngine.stopChapterCue();
@@ -613,98 +675,190 @@ export function ChapterInterlude({ enabled }: ChapterInterludeProps) {
     };
   }, [active]);
 
-  // Scroll entry detection: downward, settled 100ms, once per chapter/session.
+  // Full-section geometry entry engine: watches the real <section> boxes,
+  // fires immediately on normal downward scrolling, and settles fast flings
+  // onto whichever unplayed section owns the viewport.
   useEffect(() => {
     if (typeof window === 'undefined' || !enabled || reducedMotion) return;
 
-    let userInteracted = false;
-    let lastY = window.scrollY;
-    const mountedAt = performance.now();
+    interface SectionBox {
+      chapter: ChapterId;
+      rect: DOMRect;
+    }
 
-    const markPassed = () => {
-      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-      CHAPTER_ORDER.forEach((chapter) => {
-        const section = document.getElementById(CHAPTER_META[chapter].sectionId);
-        if (!section) return;
-        const rect = section.getBoundingClientRect();
-        if (rect.top <= vh * 0.9) playedChapters.add(chapter);
-      });
-    };
+    const readViewportHeight = () =>
+      window.innerHeight || document.documentElement.clientHeight || 800;
 
-    if (window.scrollY > 120) markPassed();
-
-    const markInteraction = () => {
-      userInteracted = true;
-    };
-
-    const evaluateLanding = () => {
-      settleTimerRef.current = 0;
-      if (!enabledRef.current || reducedRef.current || activeRef.current) return;
-      if (document.hidden) return;
-      if (document.querySelector('.lightbox')) return;
-
-      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-      const rects = CHAPTER_ORDER.map((chapter) => {
+    const readSectionBoxes = (): SectionBox[] | null => {
+      const boxes: SectionBox[] = [];
+      for (const chapter of CHAPTER_ORDER) {
         const section = document.getElementById(CHAPTER_META[chapter].sectionId);
         if (!section) return null;
-        const rect = section.getBoundingClientRect();
-        return { chapter, top: rect.top, bottom: rect.bottom };
-      });
+        boxes.push({ chapter, rect: section.getBoundingClientRect() });
+      }
+      return boxes;
+    };
 
-      let landedIndex = -1;
-      for (let index = rects.length - 1; index >= 0; index -= 1) {
-        const rect = rects[index];
-        if (!rect) continue;
-        if (rect.top <= vh * 0.72 && rect.bottom > vh * 0.38) {
-          landedIndex = index;
-          break;
+    let lastY = readScrollY();
+    let lastT = 0;
+    let direction: 'down' | 'up' | null = null;
+    let initialMarkDone = false;
+    let disposed = false;
+
+    const markBypassed = (boxes: SectionBox[], vh: number) => {
+      for (const box of boxes) {
+        if (box.rect.bottom < vh * BYPASS_RATIO) playedChapters.add(box.chapter);
+      }
+    };
+
+    /**
+     * Mid-page reload safety: mark only chapters completely above the viewport,
+     * and only once every real Opened section exists with non-zero height.
+     * Never runs for the sealed layout, inside SiteIntro, or before layout settles.
+     */
+    const tryInitialMark = (): boolean => {
+      if (initialMarkDone) return true;
+      if (readScrollY() <= 120) {
+        initialMarkDone = true;
+        return true;
+      }
+      const boxes = readSectionBoxes();
+      if (!boxes) return false;
+      if (boxes.some((box) => box.rect.height <= 0)) return false;
+      const vh = readViewportHeight();
+      if (document.documentElement.scrollHeight <= vh * 2) return false;
+      for (const box of boxes) {
+        if (box.rect.bottom < vh * INITIAL_PASSED_RATIO) {
+          playedChapters.add(box.chapter);
         }
       }
-      if (landedIndex < 0) return;
+      initialMarkDone = true;
+      return true;
+    };
 
-      // Any earlier chapters skipped during a fling stay skipped; only the
-      // chapter she actually settled on can play, never a back-to-back queue.
-      for (let index = 0; index < landedIndex; index += 1) {
-        playedChapters.add(CHAPTER_ORDER[index]);
+    const canEvaluate = (): boolean => {
+      if (!enabledRef.current || reducedRef.current) return false;
+      if (document.hidden || activeRef.current) return false;
+      if (document.querySelector('.lightbox')) return false;
+      return true;
+    };
+
+    const evaluateChapterEntry = (settled: boolean) => {
+      if (!canEvaluate()) return;
+      tryInitialMark();
+      const boxes = readSectionBoxes();
+      if (!boxes) return;
+      const vh = readViewportHeight();
+      markBypassed(boxes, vh);
+
+      if (settled) {
+        let landedIndex = -1;
+        for (let index = boxes.length - 1; index >= 0; index -= 1) {
+          const box = boxes[index];
+          if (playedChapters.has(box.chapter) || box.rect.height <= 0) continue;
+          if (box.rect.top <= vh * SETTLE_ENTRY_RATIO && box.rect.bottom >= vh * EXIT_RATIO) {
+            landedIndex = index;
+            break;
+          }
+        }
+        if (landedIndex < 0) return;
+        // Earlier chapters passed during the fling stay skipped; only the
+        // chapter she actually landed on can play, never a back-to-back queue.
+        for (let index = 0; index < landedIndex; index += 1) {
+          playedChapters.add(boxes[index].chapter);
+        }
+        playChapter(boxes[landedIndex].chapter);
+        return;
       }
-      const landed = CHAPTER_ORDER[landedIndex];
-      if (playedChapters.has(landed)) return;
-      playChapter(landed);
+
+      for (let index = 0; index < boxes.length; index += 1) {
+        const box = boxes[index];
+        if (playedChapters.has(box.chapter) || box.rect.height <= 0) continue;
+        if (box.rect.top <= vh * ENTRY_RATIO && box.rect.bottom >= vh * EXIT_RATIO) {
+          for (let earlier = 0; earlier < index; earlier += 1) {
+            playedChapters.add(boxes[earlier].chapter);
+          }
+          playChapter(box.chapter);
+          return;
+        }
+      }
+    };
+
+    const evaluateScroll = () => {
+      const now = performance.now();
+      const y = readScrollY();
+      const rawDt = lastT > 0 ? now - lastT : FRAME_FALLBACK_MS;
+      const dt = rawDt > 140 || rawDt <= 0 ? FRAME_FALLBACK_MS : rawDt;
+      const dy = y - lastY;
+      const velocity = Math.abs(dy) / (dt / 1000);
+
+      if (dy > 1) direction = 'down';
+      else if (dy < -1) direction = 'up';
+
+      lastY = y;
+      lastT = now;
+
+      if (settleTimerRef.current) {
+        window.clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = 0;
+      }
+      if (!canEvaluate()) return;
+      tryInitialMark();
+
+      if (direction === 'down') {
+        // Normal browsing fires the moment the section header crosses 68% vh.
+        if (velocity <= FAST_SCROLL_PX_PER_SEC) {
+          evaluateChapterEntry(false);
+          if (activeRef.current) return;
+        }
+        // Fast flings wait for the scroll to settle, then land once on the
+        // unplayed section that actually owns the viewport.
+        settleTimerRef.current = window.setTimeout(() => {
+          settleTimerRef.current = 0;
+          if (disposed || direction !== 'down') return;
+          evaluateChapterEntry(true);
+        }, SETTLE_MS);
+        return;
+      }
+
+      if (direction === 'up') {
+        const boxes = readSectionBoxes();
+        if (boxes) markBypassed(boxes, readViewportHeight());
+      }
     };
 
     const onScroll = () => {
-      if (scrollRafRef.current) return;
+      if (disposed || scrollRafRef.current) return;
       scrollRafRef.current = window.requestAnimationFrame(() => {
         scrollRafRef.current = 0;
-        const y = window.scrollY;
-        const delta = y - lastY;
-        lastY = y;
-
-        if (!userInteracted && performance.now() - mountedAt < 500 && y > 120) {
-          markPassed();
-          return;
-        }
-        if (settleTimerRef.current) {
-          window.clearTimeout(settleTimerRef.current);
-          settleTimerRef.current = 0;
-        }
-        if (activeRef.current || delta <= 1) return;
-        settleTimerRef.current = window.setTimeout(evaluateLanding, SETTLE_MS);
+        if (disposed) return;
+        evaluateScroll();
       });
     };
 
-    window.addEventListener('pointerdown', markInteraction, { passive: true, capture: true });
-    window.addEventListener('touchstart', markInteraction, { passive: true, capture: true });
-    window.addEventListener('keydown', markInteraction, { passive: true, capture: true });
-    window.addEventListener('wheel', markInteraction, { passive: true, capture: true });
+    const onLayoutReady = () => {
+      if (!disposed) tryInitialMark();
+    };
+
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('load', onLayoutReady);
+    window.addEventListener('resize', onLayoutReady);
+    if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+      document.fonts.ready.then(onLayoutReady).catch(() => undefined);
+    }
+
+    // Let Opened layout paint before the mid-page reload check reads heights.
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        if (!disposed) tryInitialMark();
+      });
+    });
 
     return () => {
-      window.removeEventListener('pointerdown', markInteraction, true);
-      window.removeEventListener('touchstart', markInteraction, true);
-      window.removeEventListener('keydown', markInteraction, true);
-      window.removeEventListener('wheel', markInteraction, true);
+      disposed = true;
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('load', onLayoutReady);
+      window.removeEventListener('resize', onLayoutReady);
       if (settleTimerRef.current) {
         window.clearTimeout(settleTimerRef.current);
         settleTimerRef.current = 0;

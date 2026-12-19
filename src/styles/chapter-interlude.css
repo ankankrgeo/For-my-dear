@@ -72,6 +72,21 @@
    Fullscreen chapter interlude shell
    ========================================================================== */
 
+/* Root scroll lock held only while a chapter sheet covers the viewport.
+   scrollbar-gutter keeps desktop content geometry steady while locked. */
+html.chapter-scroll-lock {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+  touch-action: none;
+  scrollbar-gutter: stable;
+}
+
+html.chapter-scroll-lock body {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
 .chapter-interlude {
   --ci-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ci-ease-in: cubic-bezier(0.5, 0, 0.75, 0);
