@@ -23,6 +23,12 @@ const CHAPTER_DUCK_DOWN_SECONDS = 0.22;
 const CHAPTER_DUCK_UP_SECONDS = 1;
 const CHAPTER_DUCK_DOWN_TAU = CHAPTER_DUCK_DOWN_SECONDS / 3;
 const CHAPTER_DUCK_UP_TAU = CHAPTER_DUCK_UP_SECONDS / 3;
+/** Letter reading dip: ~45% of active level, 240ms down, 1.2s bloom back. */
+const LETTER_DUCK_RATIO = 0.45;
+const LETTER_DUCK_DOWN_SECONDS = 0.24;
+const LETTER_DUCK_UP_SECONDS = 1.2;
+const LETTER_DUCK_DOWN_TAU = LETTER_DUCK_DOWN_SECONDS / 3;
+const LETTER_DUCK_UP_TAU = LETTER_DUCK_UP_SECONDS / 3;
 
 type FadeInKind = 'gesture' | 'restore' | 'show' | 'unmute';
 type FadeOutKind = 'duck' | 'mute' | 'hide';
@@ -68,6 +74,7 @@ export class BgmEngine {
   private duckSources = new Set<string>();
   private revealDucked = false;
   private chapterDucked = false;
+  private letterDucked = false;
 
   private stopTimer = 0;
 
@@ -130,7 +137,10 @@ export class BgmEngine {
 
   /** Fades out and pauses while the tab is hidden; fades back in on return. */
   setPageHidden(hidden: boolean): void {
-    if (hidden) this.chapterDucked = false;
+    if (hidden) {
+      this.chapterDucked = false;
+      this.letterDucked = false;
+    }
     if (this.hidden === hidden) return;
     this.hidden = hidden;
 
@@ -223,6 +233,36 @@ export class BgmEngine {
       this.baseTargetLevel(),
       active ? CHAPTER_DUCK_DOWN_SECONDS : CHAPTER_DUCK_UP_SECONDS,
       active ? CHAPTER_DUCK_DOWN_TAU : CHAPTER_DUCK_UP_TAU,
+    );
+  }
+
+  /**
+   * Gentle letter reading dip: holds the music at ~45% of its active level,
+   * ducking over ~240ms while the wax breaks and swelling back to 100% over
+   * ~1.2s as she starts reading. Voice notes, the midnight reveal, chapter
+   * interludes, mute, hidden tabs, and stopped playback all win; the flag is
+   * reset unconditionally on hide, stop, teardown, and unmount.
+   */
+  triggerLetterDuck(active: boolean): void {
+    if (this.letterDucked === active) return;
+    this.letterDucked = active;
+
+    if (
+      !this.started ||
+      this.muted ||
+      this.hidden ||
+      this.duckSources.size > 0 ||
+      this.revealDucked ||
+      this.chapterDucked ||
+      !this.playing
+    ) {
+      return;
+    }
+
+    this.rampLevel(
+      this.baseTargetLevel(),
+      active ? LETTER_DUCK_DOWN_SECONDS : LETTER_DUCK_UP_SECONDS,
+      active ? LETTER_DUCK_DOWN_TAU : LETTER_DUCK_UP_TAU,
     );
   }
 
@@ -344,6 +384,7 @@ export class BgmEngine {
 
   private teardownAudio(): void {
     this.chapterDucked = false;
+    this.letterDucked = false;
     this.clearFallbackRamp(false);
     this.clearStopTimer();
 
@@ -376,6 +417,7 @@ export class BgmEngine {
   private baseTargetLevel(): number {
     if (this.revealDucked) return BGM_LEVEL * REVEAL_DUCK_RATIO;
     if (this.chapterDucked) return BGM_LEVEL * CHAPTER_DUCK_RATIO;
+    if (this.letterDucked) return BGM_LEVEL * LETTER_DUCK_RATIO;
     return BGM_LEVEL;
   }
 
@@ -399,6 +441,14 @@ export class BgmEngine {
         this.baseTargetLevel(),
         FADE_OUT_REVEAL_SECONDS,
         REVEAL_DUCK_TIME_CONSTANT,
+      );
+      return;
+    }
+    if (this.letterDucked) {
+      this.rampLevel(
+        this.baseTargetLevel(),
+        LETTER_DUCK_UP_SECONDS,
+        LETTER_DUCK_UP_TAU,
       );
       return;
     }
@@ -595,6 +645,7 @@ export class BgmEngine {
   private stopPlayback(): void {
     this.playing = false;
     this.chapterDucked = false;
+    this.letterDucked = false;
     this.clearStopTimer();
     if (this.audio) {
       try {

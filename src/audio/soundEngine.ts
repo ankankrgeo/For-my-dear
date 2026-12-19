@@ -162,6 +162,26 @@ const LIGHTBOX_OPEN_DURATION = 0.95;
 const LIGHTBOX_CLOSE_DURATION = 0.7;
 const LIGHTBOX_SLIDE_DURATION = 0.55;
 
+/**
+ * Letter ritual cues: pure sine oscillators only (zero noise buffers), at most
+ * four concurrent voices, conservative gain, zero-anchored envelopes with the
+ * existing 38 ms linear landing and 40 ms stop pad, and per-voice cleanup on
+ * ended. `playLetterUnseal` runs wax release (pop + low A3 breath) at 0.0s and
+ * an A-minor 9th glass-harp swell from 0.55s staggered 115 ms into the warm
+ * filter + stereo micro-delay; the breath has ended before the fourth shimmer
+ * note starts, so the cue never exceeds four sounding voices.
+ */
+const LETTER_UNSEAL_DURATION = 2.0;
+const LETTER_TUCK_DURATION = 0.75;
+const LETTER_UNSEAL_SHIMMER_DELAY = 0.55;
+const LETTER_UNSEAL_STAGGER = 0.115;
+const LETTER_UNSEAL_NOTES = [
+  { frequency: 440, attack: 0.045, decay: 1.12, peak: 0.085 },
+  { frequency: 523.25, attack: 0.045, decay: 1.02, peak: 0.072 },
+  { frequency: 659.25, attack: 0.045, decay: 0.93, peak: 0.06 },
+  { frequency: 987.77, attack: 0.045, decay: 0.82, peak: 0.046 },
+] as const;
+
 function getAudioContextCtor(): typeof AudioContext | null {
   if (typeof window === 'undefined') return null;
   const w = window as typeof window & { webkitAudioContext?: typeof AudioContext };
@@ -358,6 +378,57 @@ export class SoundEngine {
       });
     } catch {
       // Optional micro-SFX.
+    }
+  };
+
+  /**
+   * Letter unseal: a delicate muted pop and warm A3 breath as the wax gives,
+   * then an intimate A-minor 9th glass-harp swell (A4 → C5 → E5 → B5) through
+   * the shared warm filter and stereo micro-delay. Pure sine, max four voices.
+   */
+  playLetterUnseal = (): void => {
+    try {
+      if (!this.canPlayMicro()) return;
+      const ctx = this.ctx;
+      const bus = this.sfxBus;
+      if (!ctx || !bus || ctx.state !== 'running') return;
+      if (!this.reservePatch(LETTER_UNSEAL_DURATION)) return;
+
+      // Fade any still-sounding tracked voice instead of cutting it dry.
+      this.stopChapterCue();
+      const patch = this.createMicroPatch(ctx, bus, true);
+      const t = ctx.currentTime + 0.01;
+
+      // Wax release at 0.0s: tonal pop + warm low A3 breath (ends before 0.55s).
+      this.microVoice(ctx, patch, t, { frequency: 392, attack: 0.004, decay: 0.075, peak: 0.05, filterHz: 1800 });
+      this.microVoice(ctx, patch, t, { frequency: 220, attack: 0.025, decay: 0.43, peak: 0.12, filterHz: 700 });
+
+      // Paper unfold shimmer from 0.55s: hushed A-minor 9th swell, 115ms stagger.
+      const shimmerAt = t + LETTER_UNSEAL_SHIMMER_DELAY;
+      LETTER_UNSEAL_NOTES.forEach((note, index) => {
+        this.microVoice(ctx, patch, shimmerAt + index * LETTER_UNSEAL_STAGGER, note);
+      });
+    } catch {
+      // Optional ritual cue.
+    }
+  };
+
+  /** Letter tuck-back: ultra-gentle descending two-note close E5 → A4. */
+  playLetterTuck = (): void => {
+    try {
+      if (!this.canPlayMicro()) return;
+      const ctx = this.ctx;
+      const bus = this.sfxBus;
+      if (!ctx || !bus || ctx.state !== 'running') return;
+      if (!this.reservePatch(LETTER_TUCK_DURATION)) return;
+
+      this.stopChapterCue();
+      const patch = this.createMicroPatch(ctx, bus, true);
+      const t = ctx.currentTime + 0.008;
+      this.microVoice(ctx, patch, t, { frequency: 659.25, attack: 0.03, decay: 0.3, peak: 0.05 });
+      this.microVoice(ctx, patch, t + 0.1, { frequency: 440, attack: 0.035, decay: 0.4, peak: 0.058 });
+    } catch {
+      // Optional ritual cue.
     }
   };
 

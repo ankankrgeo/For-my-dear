@@ -21,6 +21,8 @@ export function LetterArticle({ articleRef, onTuckAway }: LetterArticleProps) {
     <article ref={articleRef} className="letter theme-paper" tabIndex={-1} aria-labelledby="letter-salutation">
       <span className="letter__fold" aria-hidden="true" />
       <span className="letter__border" aria-hidden="true" />
+      <span className="letter__crease letter__crease--one" aria-hidden="true" />
+      <span className="letter__crease letter__crease--two" aria-hidden="true" />
 
       <header className="letter__top">
         <span className="letter__stamp">{letter.letterStamp}</span>
@@ -31,7 +33,9 @@ export function LetterArticle({ articleRef, onTuckAway }: LetterArticleProps) {
       <span className="letter__rule" aria-hidden="true" />
 
       <h3 id="letter-salutation" className="letter__salutation">
-        {letter.salutation}
+        <span className="letter__salutation-mask">
+          <span className="letter__salutation-inner">{letter.salutation}</span>
+        </span>
       </h3>
 
       <div className="letter__body">
