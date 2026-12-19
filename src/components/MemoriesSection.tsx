@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { soundEngine } from '../audio/soundEngine';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from 'react';
 import { content, type Memory } from '../data/content';
 import { formatLongDate } from '../lib/time';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ArrowRightIcon } from './icons';
 import { MemoryArtwork } from './MemoryArtwork';
-import { MemoryLightbox } from './MemoryLightbox';
+import { MemoryLightbox, type OriginRect } from './MemoryLightbox';
 
 const FALLBACK_AMBIENT: [string, string] = ['#572c28', '#654327'];
 
@@ -13,7 +12,7 @@ interface MemoryCardProps {
   memory: Memory;
   index: number;
   active: boolean;
-  onOpen: () => void;
+  onOpen: (origin: OriginRect | null) => void;
 }
 
 function MemoryCard({ memory, index, active, onOpen }: MemoryCardProps) {
@@ -22,6 +21,25 @@ function MemoryCard({ memory, index, active, onOpen }: MemoryCardProps) {
   const delay = `${(index % 3) * 70}ms`;
   const hasStamp = Boolean(memory.date || memory.chapter);
   const ambient = memory.ambientColors ?? FALLBACK_AMBIENT;
+
+  const handleOpen = (event: MouseEvent<HTMLButtonElement>) => {
+    // Keyboard / programmatic activation uses the gentle centered lift fallback.
+    if (event.detail === 0) {
+      onOpen(null);
+      return;
+    }
+    const mat = event.currentTarget.closest('.memory')?.querySelector<HTMLElement>('.memory__mat');
+    if (!mat) {
+      onOpen(null);
+      return;
+    }
+    const rect = mat.getBoundingClientRect();
+    onOpen(
+      rect.width > 0 && rect.height > 0
+        ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+        : null,
+    );
+  };
 
   return (
     <article
@@ -48,7 +66,7 @@ function MemoryCard({ memory, index, active, onOpen }: MemoryCardProps) {
         <button
           type="button"
           className="memory__open"
-          onClick={onOpen}
+          onClick={handleOpen}
           aria-label={`${content.ui.memoryOpenPrefix} ${memory.title}`}
           aria-describedby={captionId}
           data-sound="touch"
@@ -153,14 +171,16 @@ function useActiveMemoryIndex(count: number, gridRef: RefObject<HTMLDivElement |
 
 export function MemoriesSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [originRect, setOriginRect] = useState<OriginRect | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
   const items = content.memories.items;
   const activeIndex = useActiveMemoryIndex(items.length, gridRef);
   const safeActive = Math.min(activeIndex, Math.max(0, items.length - 1));
 
-  const openMemory = (index: number) => {
-    // The card click supplies the tactile tick + haptic; opening adds the warm chime.
-    soundEngine.play('open');
+  const openMemory = (index: number, origin: OriginRect | null) => {
+    // The card click supplies the tactile tick + haptic; the lightbox mount
+    // plays its own whisper-soft print-lift note.
+    setOriginRect(origin);
     setOpenIndex(index);
   };
 
@@ -195,7 +215,7 @@ export function MemoriesSection() {
               memory={memory}
               index={index}
               active={index === safeActive}
-              onOpen={() => openMemory(index)}
+              onOpen={(origin) => openMemory(index, origin)}
             />
           ))}
         </div>
@@ -206,8 +226,12 @@ export function MemoriesSection() {
           <MemoryLightbox
             items={items}
             index={openIndex}
+            originRect={originRect}
             onIndexChange={setOpenIndex}
-            onClose={() => setOpenIndex(null)}
+            onClose={() => {
+              setOpenIndex(null);
+              setOriginRect(null);
+            }}
           />
         </ErrorBoundary>
       ) : null}

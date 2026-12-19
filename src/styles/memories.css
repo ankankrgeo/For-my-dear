@@ -404,12 +404,10 @@
   overscroll-behavior: contain;
   color: var(--text-on-dark);
   cursor: default;
-  animation: lightbox-fade 300ms var(--ease-out) both;
 }
 
 .lightbox.is-closing {
   pointer-events: none;
-  animation: lightbox-fade-out 220ms var(--ease-in) both;
 }
 
 .lightbox__backdrop {
@@ -420,6 +418,7 @@
     color-mix(in srgb, var(--ink-850) 58%, var(--ink-950)) 0%,
     var(--ink-950) 74%
   );
+  animation: lightbox-backdrop-in 300ms var(--ease-out) both;
 }
 
 .lightbox__top {
@@ -435,6 +434,7 @@
   padding: calc(env(safe-area-inset-top) + 0.85rem) max(var(--gutter), env(safe-area-inset-right)) 0.75rem
     max(var(--gutter), env(safe-area-inset-left));
   pointer-events: none;
+  animation: lightbox-chrome-in 320ms var(--ease-out) 70ms both;
 }
 
 .lightbox__top > * {
@@ -463,6 +463,11 @@
   color: var(--gold-500);
 }
 
+.lightbox__stage {
+  position: relative;
+  width: 100%;
+}
+
 .lightbox__body {
   position: relative;
   z-index: 2;
@@ -478,15 +483,87 @@
   padding-bottom: calc(env(safe-area-inset-bottom) + 5.25rem);
   padding-left: max(var(--gutter), env(safe-area-inset-left));
   padding-right: max(var(--gutter), env(safe-area-inset-right));
-  animation: lightbox-body-in 360ms var(--ease-out) both;
 }
 
-.lightbox__body.lightbox__swap--next {
-  animation: lightbox-swap-next 300ms var(--ease-out) both;
+/* Outgoing slide stays mounted during the 320 ms print-pass exchange. */
+.lightbox__body--ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  min-height: 100svh;
+  pointer-events: none;
 }
 
-.lightbox__body.lightbox__swap--prev {
-  animation: lightbox-swap-prev 300ms var(--ease-out) both;
+/* --- Opening: FLIP-inspired print lift + aura bloom + masked text rise ----- */
+
+.lightbox__body.lightbox__swap--open .lightbox__frame {
+  transform-origin: center center;
+  animation: lightbox-plate-lift 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lightbox__body.lightbox__swap--open .lightbox__aura {
+  animation: lightbox-aura-bloom 450ms var(--ease-soft) 170ms both;
+}
+
+.lightbox__body.lightbox__swap--open .lightbox__margin-note,
+.lightbox__body.lightbox__swap--open .lightbox__meta {
+  animation: lightbox-text-rise 440ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+/* --- Directional print exchange: incoming print --------------------------- */
+
+.lightbox__body.lightbox__swap--next .lightbox__frame {
+  transform-origin: center center;
+  animation: lightbox-print-in-next 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lightbox__body.lightbox__swap--prev .lightbox__frame {
+  transform-origin: center center;
+  animation: lightbox-print-in-prev 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lightbox__body.lightbox__swap--next .lightbox__aura,
+.lightbox__body.lightbox__swap--prev .lightbox__aura {
+  animation: lightbox-aura-slide-in 380ms var(--ease-soft) both;
+}
+
+/* Caption block trails the print by 40 ms with a subtler 16 px float. */
+.lightbox__body.lightbox__swap--next .lightbox__margin-note,
+.lightbox__body.lightbox__swap--next .lightbox__meta {
+  animation: lightbox-text-in-next 380ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+}
+
+.lightbox__body.lightbox__swap--prev .lightbox__margin-note,
+.lightbox__body.lightbox__swap--prev .lightbox__meta {
+  animation: lightbox-text-in-prev 380ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+}
+
+/* --- Directional print exchange: outgoing ghost --------------------------- */
+
+.lightbox__body--ghost.lightbox__swap-out--next .lightbox__frame {
+  transform-origin: center center;
+  animation: lightbox-print-out-next 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lightbox__body--ghost.lightbox__swap-out--prev .lightbox__frame {
+  transform-origin: center center;
+  animation: lightbox-print-out-prev 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lightbox__body--ghost .lightbox__aura {
+  animation: lightbox-aura-out 320ms var(--ease-soft) both;
+}
+
+.lightbox__body--ghost.lightbox__swap-out--next .lightbox__margin-note,
+.lightbox__body--ghost.lightbox__swap-out--next .lightbox__meta {
+  animation: lightbox-text-out-next 290ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lightbox__body--ghost.lightbox__swap-out--prev .lightbox__margin-note,
+.lightbox__body--ghost.lightbox__swap-out--prev .lightbox__meta {
+  animation: lightbox-text-out-prev 290ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .lightbox__figure {
@@ -513,6 +590,7 @@
   isolation: isolate;
   width: 100%;
   overflow: visible;
+  transform-origin: center center;
 }
 
 .lightbox__aura {
@@ -524,7 +602,6 @@
   pointer-events: none;
   /* The wrapper itself stays at full opacity; only its inner fallback/photo
      layers crossfade so the aura never vanishes when the real print loads. */
-  animation: lightbox-aura-in 520ms var(--ease-out) both;
 }
 
 .lightbox__aura-fallback,
@@ -691,6 +768,7 @@
   justify-content: center;
   gap: 1rem;
   pointer-events: none;
+  animation: lightbox-chrome-in 320ms var(--ease-out) 110ms both;
 }
 
 .lightbox__nav {
@@ -731,11 +809,29 @@
   }
 }
 
+/* --- Closing: caption dissolves first, aura dims, plate lowers & fades ----- */
+
+.lightbox.is-closing .lightbox__backdrop {
+  animation: lightbox-backdrop-out 260ms var(--ease-soft) both;
+}
+
 .lightbox.is-closing .lightbox__top,
-.lightbox.is-closing .lightbox__navs,
-.lightbox.is-closing .lightbox__body {
+.lightbox.is-closing .lightbox__navs {
   opacity: 0;
-  transition: opacity 180ms var(--ease-in);
+  transition: opacity 160ms var(--ease-in);
+}
+
+.lightbox.is-closing .lightbox__body .lightbox__meta,
+.lightbox.is-closing .lightbox__body .lightbox__margin-note {
+  animation: lightbox-text-close 140ms var(--ease-in) both;
+}
+
+.lightbox.is-closing .lightbox__body .lightbox__aura {
+  animation: lightbox-aura-out 220ms var(--ease-in) both;
+}
+
+.lightbox.is-closing .lightbox__body .lightbox__frame {
+  animation: lightbox-plate-close 260ms cubic-bezier(0.4, 0, 0.25, 1) both;
 }
 
 /* Desktop viewer: print left, caption column right, edge arrows */
@@ -820,7 +916,7 @@
   }
 }
 
-@keyframes lightbox-fade {
+@keyframes lightbox-backdrop-in {
   from {
     opacity: 0;
   }
@@ -829,16 +925,7 @@
   }
 }
 
-@keyframes lightbox-aura-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes lightbox-fade-out {
+@keyframes lightbox-backdrop-out {
   from {
     opacity: 1;
   }
@@ -847,39 +934,185 @@
   }
 }
 
-@keyframes lightbox-body-in {
+@keyframes lightbox-chrome-in {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
   }
 }
 
-@keyframes lightbox-swap-next {
+@keyframes lightbox-aura-bloom {
   from {
     opacity: 0;
-    transform: translateX(20px);
   }
   to {
     opacity: 1;
-    transform: translateX(0);
   }
 }
 
-@keyframes lightbox-swap-prev {
+@keyframes lightbox-aura-slide-in {
   from {
-    opacity: 0;
-    transform: translateX(-20px);
+    opacity: 0.25;
   }
   to {
     opacity: 1;
-    transform: translateX(0);
   }
 }
 
+@keyframes lightbox-aura-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes lightbox-plate-lift {
+  from {
+    opacity: 0.36;
+    transform: translate3d(var(--lift-x, 0px), var(--lift-y, 10px), 0)
+      scale3d(var(--lift-sx, 0.965), var(--lift-sy, 0.965), 1) rotate(var(--lift-rot, 0deg));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1) rotate(0deg);
+  }
+}
+
+@keyframes lightbox-text-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes lightbox-print-in-next {
+  from {
+    opacity: 0;
+    transform: translate3d(28%, 0, 0) rotate(1.6deg) scale3d(0.95, 0.95, 1);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes lightbox-print-in-prev {
+  from {
+    opacity: 0;
+    transform: translate3d(-28%, 0, 0) rotate(-1.6deg) scale3d(0.95, 0.95, 1);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes lightbox-print-out-next {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale3d(1, 1, 1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-34%, 0, 0) rotate(-2.2deg) scale3d(0.93, 0.93, 1);
+  }
+}
+
+@keyframes lightbox-print-out-prev {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale3d(1, 1, 1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(34%, 0, 0) rotate(2.2deg) scale3d(0.93, 0.93, 1);
+  }
+}
+
+@keyframes lightbox-text-in-next {
+  from {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes lightbox-text-in-prev {
+  from {
+    opacity: 0;
+    transform: translate3d(-16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes lightbox-text-out-next {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-16px, 0, 0);
+  }
+}
+
+@keyframes lightbox-text-out-prev {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0);
+  }
+}
+
+@keyframes lightbox-text-close {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+}
+
+@keyframes lightbox-plate-close {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale3d(0.94, 0.94, 1);
+  }
+}
+
+@keyframes lightbox-close-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Reduced motion: calm fast crossfades, zero slide or rotation. */
 @media (prefers-reduced-motion: reduce) {
   .memory__aura {
     transition: none;
@@ -889,28 +1122,70 @@
     animation: none;
   }
 
+  .lightbox__backdrop {
+    animation: lightbox-backdrop-in 160ms ease both;
+  }
+
+  .lightbox__top,
+  .lightbox__navs {
+    animation: none;
+  }
+
   .lightbox__aura-fallback,
   .lightbox__aura-photo {
     transition: none;
   }
 
-  .lightbox {
-    animation: lightbox-fade 160ms ease both;
+  .lightbox__body.lightbox__swap--open .lightbox__frame {
+    animation: lightbox-backdrop-in 180ms ease both;
   }
 
-  .lightbox.is-closing {
-    animation: lightbox-fade-out 160ms ease both;
+  .lightbox__body.lightbox__swap--open .lightbox__aura {
+    animation: lightbox-backdrop-in 220ms ease both;
   }
 
-  .lightbox__body,
-  .lightbox__body.lightbox__swap--next,
-  .lightbox__body.lightbox__swap--prev {
-    animation: none;
+  .lightbox__body.lightbox__swap--open .lightbox__margin-note,
+  .lightbox__body.lightbox__swap--open .lightbox__meta {
+    animation: lightbox-backdrop-in 200ms ease 40ms both;
+  }
+
+  .lightbox__body.lightbox__swap--next .lightbox__frame,
+  .lightbox__body.lightbox__swap--prev .lightbox__frame,
+  .lightbox__body.lightbox__swap--next .lightbox__aura,
+  .lightbox__body.lightbox__swap--prev .lightbox__aura,
+  .lightbox__body.lightbox__swap--next .lightbox__margin-note,
+  .lightbox__body.lightbox__swap--next .lightbox__meta,
+  .lightbox__body.lightbox__swap--prev .lightbox__margin-note,
+  .lightbox__body.lightbox__swap--prev .lightbox__meta {
+    animation: lightbox-backdrop-in 140ms ease both;
+  }
+
+  .lightbox__body--ghost .lightbox__frame,
+  .lightbox__body--ghost .lightbox__aura,
+  .lightbox__body--ghost .lightbox__margin-note,
+  .lightbox__body--ghost .lightbox__meta {
+    animation: lightbox-backdrop-out 130ms ease both;
+  }
+
+  .lightbox.is-closing .lightbox__backdrop {
+    animation: lightbox-backdrop-out 140ms ease both;
+  }
+
+  .lightbox.is-closing .lightbox__body .lightbox__frame {
+    animation: lightbox-close-fade 140ms ease both;
+  }
+
+  .lightbox.is-closing .lightbox__body .lightbox__aura {
+    animation: lightbox-close-fade 140ms ease both;
+  }
+
+  .lightbox.is-closing .lightbox__body .lightbox__meta,
+  .lightbox.is-closing .lightbox__body .lightbox__margin-note {
+    animation: lightbox-close-fade 100ms ease both;
   }
 
   .lightbox.is-closing .lightbox__top,
-  .lightbox.is-closing .lightbox__navs,
-  .lightbox.is-closing .lightbox__body {
+  .lightbox.is-closing .lightbox__navs {
     transition: none;
   }
 

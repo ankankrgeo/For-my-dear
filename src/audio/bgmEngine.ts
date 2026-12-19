@@ -17,6 +17,16 @@ const REVEAL_DUCK_RATIO = 0.15;
 const REVEAL_DUCK_TIME_CONSTANT = 0.12;
 const REVEAL_SWELL_TIME_CONSTANT = 0.45;
 const MIN_TIME_CONSTANT = 0.02;
+/** Momentary chapter dip: ~55% of the active level, soft hold, smooth return. */
+const CHAPTER_DIP_RATIO = 0.55;
+const CHAPTER_DIP_DOWN_SECONDS = 0.18;
+const CHAPTER_DIP_HOLD_SECONDS = 0.55;
+const CHAPTER_DIP_UP_SECONDS = 0.95;
+const CHAPTER_DIP_DOWN_TAU = CHAPTER_DIP_DOWN_SECONDS / 3;
+const CHAPTER_DIP_UP_TAU = CHAPTER_DIP_UP_SECONDS / 3;
+const CHAPTER_DIP_TOTAL_MS = Math.round(
+  (CHAPTER_DIP_DOWN_SECONDS + CHAPTER_DIP_HOLD_SECONDS + CHAPTER_DIP_UP_SECONDS) * 1000,
+);
 
 type FadeInKind = 'gesture' | 'restore' | 'show' | 'unmute';
 type FadeOutKind = 'duck' | 'mute' | 'hide';
@@ -70,6 +80,14 @@ export class BgmEngine {
   private fallbackRampStartLevel = 0;
   private fallbackRampTarget = 0;
   private fallbackRampTau = MIN_TIME_CONSTANT;
+
+  private chapterDipActive = false;
+  private chapterDipTimer = 0;
+  private fallbackDipFrame = 0;
+  private fallbackDipStartAt = 0;
+  private fallbackDipStartLevel = 0;
+  private fallbackDipTargetLevel = 0;
+  private fallbackDipBaseLevel = BGM_LEVEL;
 
   constructor(fileUrl = '') {
     this.fileUrl = fileUrl.trim();
@@ -185,6 +203,147 @@ export class BgmEngine {
       FADE_IN_REVEAL_SECONDS,
       REVEAL_SWELL_TIME_CONSTANT,
     );
+  }
+
+  /**
+   * Momentarily dips the music to ~55% of its active level (~180 ms in,
+   * ~550 ms soft hold, ~950 ms back to 100%) while a chapter motif breathes.
+   * Voice-note ducking, mute, hidden tabs and the midnight reveal always win:
+   * the dip is skipped while any of those hold the stage. Uses native
+   * cancelAndHoldAtTime + setTargetAtTime on the audio thread, or a matching
+   * rAF envelope on the element-volume fallback.
+   */
+  triggerChapterDip(): void {
+    if (
+      !this.started ||
+      this.muted ||
+      this.hidden ||
+      this.duckSources.size > 0 ||
+      this.revealDucked ||
+      !this.playing
+    ) {
+      return;
+    }
+
+    const base = this.revealTargetLevel();
+    const dipTarget = base * CHAPTER_DIP_RATIO;
+    if (this.routed && this.ctx && this.bgmGain) {
+      const ctx = this.ctx;
+      if (ctx.state === 'closed') return;
+      const param = this.bgmGain.gain;
+      const now = ctx.currentTime;
+      const resumeAt = now + CHAPTER_DIP_DOWN_SECONDS + CHAPTER_DIP_HOLD_SECONDS;
+      try {
+        if (typeof param.cancelAndHoldAtTime === 'function') {
+          param.cancelAndHoldAtTime(now);
+        } else {
+          const held = param.value;
+          param.cancelScheduledValues(now);
+          param.setValueAtTime(held, now);
+        }
+        param.setTargetAtTime(dipTarget, now, CHAPTER_DIP_DOWN_TAU);
+        param.setTargetAtTime(base, resumeAt, CHAPTER_DIP_UP_TAU);
+      } catch {
+        try {
+          param.cancelScheduledValues(now);
+          param.setValueAtTime(param.value, now);
+          param.setTargetAtTime(dipTarget, now, CHAPTER_DIP_DOWN_TAU);
+          param.setTargetAtTime(base, resumeAt, CHAPTER_DIP_UP_TAU);
+        } catch {
+          return;
+        }
+      }
+      this.fallbackLevel = base;
+      this.scheduleChapterDipRelease();
+      return;
+    }
+
+    const audio = this.audio;
+    if (!audio) return;
+    const startedAt = nowMs();
+    const startLevel = clamp(this.getCurrentFallbackLevel(startedAt), 0, 1);
+    this.clearFallbackDipFrame(false);
+    this.clearChapterDipTimer();
+    this.chapterDipActive = true;
+    this.fallbackDipStartAt = startedAt;
+    this.fallbackDipStartLevel = startLevel;
+    this.fallbackDipTargetLevel = dipTarget;
+    this.fallbackDipBaseLevel = base;
+    this.fallbackLevel = startLevel;
+
+    const tick = () => {
+      this.fallbackDipFrame = 0;
+      if (this.audio !== audio || !this.chapterDipActive) return;
+      const elapsed = (nowMs() - this.fallbackDipStartAt) / 1000;
+      const level = this.evaluateFallbackDip(elapsed);
+      this.fallbackLevel = clamp(level, 0, 1);
+      try {
+        audio.volume = this.fallbackLevel;
+      } catch {
+        return;
+      }
+      if (elapsed < CHAPTER_DIP_DOWN_SECONDS + CHAPTER_DIP_HOLD_SECONDS + CHAPTER_DIP_UP_SECONDS) {
+        this.fallbackDipFrame = window.requestAnimationFrame(tick);
+        return;
+      }
+      this.chapterDipActive = false;
+      this.fallbackLevel = clamp(this.fallbackDipBaseLevel, 0, 1);
+      try {
+        audio.volume = this.fallbackLevel;
+      } catch {
+        // The element was already released.
+      }
+    };
+
+    this.fallbackDipFrame = window.requestAnimationFrame(tick);
+    this.scheduleChapterDipRelease();
+  }
+
+  private evaluateFallbackDip(elapsedSeconds: number): number {
+    const holdEnd = CHAPTER_DIP_DOWN_SECONDS + CHAPTER_DIP_HOLD_SECONDS;
+    if (elapsedSeconds < holdEnd) {
+      return (
+        this.fallbackDipTargetLevel +
+        (this.fallbackDipStartLevel - this.fallbackDipTargetLevel) * Math.exp(-elapsedSeconds / CHAPTER_DIP_DOWN_TAU)
+      );
+    }
+    return (
+      this.fallbackDipBaseLevel +
+      (this.fallbackDipTargetLevel - this.fallbackDipBaseLevel) *
+        Math.exp(-(elapsedSeconds - holdEnd) / CHAPTER_DIP_UP_TAU)
+    );
+  }
+
+  private scheduleChapterDipRelease(): void {
+    this.clearChapterDipTimer();
+    this.chapterDipActive = true;
+    this.chapterDipTimer = window.setTimeout(() => {
+      this.chapterDipTimer = 0;
+      this.chapterDipActive = false;
+      this.fallbackDipFrame = 0;
+    }, CHAPTER_DIP_TOTAL_MS + 40);
+  }
+
+  private clearChapterDipTimer(): void {
+    if (this.chapterDipTimer) {
+      window.clearTimeout(this.chapterDipTimer);
+      this.chapterDipTimer = 0;
+    }
+  }
+
+  private clearFallbackDipFrame(commitCurrent: boolean): void {
+    if (!this.fallbackDipFrame) return;
+    if (commitCurrent) {
+      this.fallbackLevel = clamp(this.getCurrentFallbackLevel(nowMs()), 0, 1);
+    }
+    window.cancelAnimationFrame(this.fallbackDipFrame);
+    this.fallbackDipFrame = 0;
+  }
+
+  private cancelChapterDip(commitCurrent: boolean): void {
+    this.clearChapterDipTimer();
+    this.chapterDipActive = false;
+    this.clearFallbackDipFrame(commitCurrent);
   }
 
   /* ------------------------------- graph --------------------------------- */
@@ -304,6 +463,7 @@ export class BgmEngine {
   }
 
   private teardownAudio(): void {
+    this.cancelChapterDip(false);
     this.clearFallbackRamp(false);
     this.clearStopTimer();
 
@@ -364,6 +524,7 @@ export class BgmEngine {
   }
 
   private rampLevel(target: number, seconds: number, timeConstant?: number): void {
+    this.cancelChapterDip(true);
     const safeTarget = clamp(target, 0, 1);
     if (this.routed && this.ctx && this.bgmGain) {
       this.rampGain(safeTarget, seconds, timeConstant);
@@ -408,6 +569,7 @@ export class BgmEngine {
 
   private setLevelImmediate(level: number): void {
     const target = clamp(level, 0, 1);
+    this.cancelChapterDip(false);
     this.clearFallbackRamp(false);
     this.fallbackLevel = target;
 
@@ -480,6 +642,10 @@ export class BgmEngine {
   }
 
   private getCurrentFallbackLevel(now: number): number {
+    if (this.fallbackDipFrame) {
+      const dipElapsed = (now - this.fallbackDipStartAt) / 1000;
+      return clamp(this.evaluateFallbackDip(dipElapsed), 0, 1);
+    }
     if (!this.fallbackRampFrame) return this.fallbackLevel;
     const elapsed = (now - this.fallbackRampStartAt) / 1000;
     const level =
@@ -552,6 +718,7 @@ export class BgmEngine {
 
   private stopPlayback(): void {
     this.playing = false;
+    this.cancelChapterDip(false);
     this.clearStopTimer();
     if (this.audio) {
       try {

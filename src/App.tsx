@@ -279,6 +279,7 @@ export default function App() {
       className={`app${introSkipping ? ' intro-skipping' : ''}`}
       id="top"
       data-intro-phase={introAttrPhase}
+      data-reveal-active={reveal ? 'true' : undefined}
     >
       <AtmosphereCanvas />
 
