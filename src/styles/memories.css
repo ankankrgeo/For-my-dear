@@ -392,10 +392,15 @@
 }
 
 /* ==========================================================================
-   Lightbox
+   Lightbox — fixed-geometry 3-slide darkroom viewer
+   Compositor-only motion: transform, opacity, and lightweight opacity fades.
    ========================================================================== */
 
 .lightbox {
+  --lb-stage-h: clamp(260px, 46dvh, 460px);
+  --lb-stage-pad: clamp(18px, 4vw, 26px);
+  --lb-mat-pad: clamp(0.42rem, 1.4vw, 0.65rem);
+  --lb-content-h: calc(var(--lb-stage-h) - 2 * var(--lb-stage-pad));
   position: fixed;
   inset: 0;
   z-index: 350;
@@ -418,7 +423,7 @@
     color-mix(in srgb, var(--ink-850) 58%, var(--ink-950)) 0%,
     var(--ink-950) 74%
   );
-  animation: lightbox-backdrop-in 300ms var(--ease-out) both;
+  opacity: 1;
 }
 
 .lightbox__top {
@@ -434,7 +439,6 @@
   padding: calc(env(safe-area-inset-top) + 0.85rem) max(var(--gutter), env(safe-area-inset-right)) 0.75rem
     max(var(--gutter), env(safe-area-inset-left));
   pointer-events: none;
-  animation: lightbox-chrome-in 320ms var(--ease-out) 70ms both;
 }
 
 .lightbox__top > * {
@@ -463,145 +467,126 @@
   color: var(--gold-500);
 }
 
-.lightbox__stage {
-  position: relative;
-  width: 100%;
-}
+/* --- Fixed-geometry viewer ------------------------------------------------- */
 
-.lightbox__body {
+.lightbox__viewer {
   position: relative;
   z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  gap: clamp(1.05rem, 3vh, 1.75rem);
+  gap: clamp(0.55rem, 2vh, 1.35rem);
   width: 100%;
-  min-height: 100svh;
-  overflow: visible;
-  padding-top: calc(env(safe-area-inset-top) + 4.35rem);
-  padding-bottom: calc(env(safe-area-inset-bottom) + 5.25rem);
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-top: calc(env(safe-area-inset-top) + clamp(4.15rem, 10dvh, 5.25rem));
+  padding-bottom: calc(env(safe-area-inset-bottom) + clamp(5rem, 11dvh, 6rem));
   padding-left: max(var(--gutter), env(safe-area-inset-left));
   padding-right: max(var(--gutter), env(safe-area-inset-right));
-}
-
-/* Outgoing slide stays mounted during the 320 ms print-pass exchange. */
-.lightbox__body--ghost {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 3;
-  min-height: 100svh;
   pointer-events: none;
 }
 
-/* --- Opening: FLIP-inspired print lift + aura bloom + masked text rise ----- */
-
-.lightbox__body.lightbox__swap--open .lightbox__frame {
-  transform-origin: center center;
-  animation: lightbox-plate-lift 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.lightbox__body.lightbox__swap--open .lightbox__aura {
-  animation: lightbox-aura-bloom 450ms var(--ease-soft) 170ms both;
-}
-
-.lightbox__body.lightbox__swap--open .lightbox__margin-note,
-.lightbox__body.lightbox__swap--open .lightbox__meta {
-  animation: lightbox-text-rise 440ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
-}
-
-/* --- Directional print exchange: incoming print --------------------------- */
-
-.lightbox__body.lightbox__swap--next .lightbox__frame {
-  transform-origin: center center;
-  animation: lightbox-print-in-next 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.lightbox__body.lightbox__swap--prev .lightbox__frame {
-  transform-origin: center center;
-  animation: lightbox-print-in-prev 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.lightbox__body.lightbox__swap--next .lightbox__aura,
-.lightbox__body.lightbox__swap--prev .lightbox__aura {
-  animation: lightbox-aura-slide-in 380ms var(--ease-soft) both;
-}
-
-/* Caption block trails the print by 40 ms with a subtler 16 px float. */
-.lightbox__body.lightbox__swap--next .lightbox__margin-note,
-.lightbox__body.lightbox__swap--next .lightbox__meta {
-  animation: lightbox-text-in-next 380ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
-}
-
-.lightbox__body.lightbox__swap--prev .lightbox__margin-note,
-.lightbox__body.lightbox__swap--prev .lightbox__meta {
-  animation: lightbox-text-in-prev 380ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
-}
-
-/* --- Directional print exchange: outgoing ghost --------------------------- */
-
-.lightbox__body--ghost.lightbox__swap-out--next .lightbox__frame {
-  transform-origin: center center;
-  animation: lightbox-print-out-next 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.lightbox__body--ghost.lightbox__swap-out--prev .lightbox__frame {
-  transform-origin: center center;
-  animation: lightbox-print-out-prev 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.lightbox__body--ghost .lightbox__aura {
-  animation: lightbox-aura-out 320ms var(--ease-soft) both;
-}
-
-.lightbox__body--ghost.lightbox__swap-out--next .lightbox__margin-note,
-.lightbox__body--ghost.lightbox__swap-out--next .lightbox__meta {
-  animation: lightbox-text-out-next 290ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.lightbox__body--ghost.lightbox__swap-out--prev .lightbox__margin-note,
-.lightbox__body--ghost.lightbox__swap-out--prev .lightbox__meta {
-  animation: lightbox-text-out-prev 290ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.lightbox__figure {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.lightbox__photo-area {
+  position: relative;
   width: 100%;
-  min-width: 0;
-  margin: 0;
+  max-width: 40rem;
+  flex: none;
+  pointer-events: auto;
 }
 
-.lightbox__stack {
+/* Locked stage box: every portrait, landscape, square, and tall print sits
+   centered inside the exact same box, so captions and controls never bounce.
+   Overflow stays visible here (the modal root clips at the viewport edge) so
+   the ambilight aura is never chopped into a hard rectangular box. */
+.lightbox__stage {
+  position: relative;
+  width: 100%;
+  height: var(--lb-stage-h);
+  overflow: visible;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  isolation: isolate;
+}
+
+.lightbox__stage:active {
+  cursor: grabbing;
+}
+
+.lightbox__track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
+.lightbox__slide {
+  position: absolute;
+  inset: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 0.65rem;
-  width: min(calc(100% - 1.75rem), calc(44svh * var(--art-ratio, 1)), 26rem);
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: var(--lb-stage-pad);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
 }
 
-/* Photo frame wrapper: overflow stays visible so the ambilight dissolves into
-   the dark backdrop on all four sides with no rectangular clip. */
+.lightbox__slide[data-slot='0'] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Contain-fit frame: reserves the stage padding so the ambilight aura around
+   the print never clips into a hard rectangular box. */
 .lightbox__frame {
   position: relative;
   isolation: isolate;
-  width: 100%;
+  width: min(
+    100%,
+    calc((var(--lb-content-h) - 2 * var(--lb-mat-pad)) * var(--art-ratio, 1) + 2 * var(--lb-mat-pad))
+  );
   overflow: visible;
   transform-origin: center center;
 }
 
+.lightbox__mat {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  width: 100%;
+  padding: var(--lb-mat-pad);
+  border-radius: var(--radius-paper);
+  background-color: var(--paper-50);
+  box-shadow: var(--shadow-lift);
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+
+/* The viewer never crops the print, whatever its aspect ratio. */
+.lightbox__mat .artwork {
+  border-radius: 1px;
+}
+
+.lightbox__mat .artwork__photo {
+  object-fit: contain;
+  object-position: 50% 50%;
+}
+
+/* Decoupled backlit ambilight: z-index 0 sibling behind the z-index 1 mat. */
 .lightbox__aura {
   position: absolute;
-  inset: -18px;
+  inset: -16px;
   z-index: 0;
   display: block;
   overflow: visible;
+  border-radius: 8px;
   pointer-events: none;
-  /* The wrapper itself stays at full opacity; only its inner fallback/photo
-     layers crossfade so the aura never vanishes when the real print loads. */
+  will-change: opacity;
 }
 
 .lightbox__aura-fallback,
@@ -612,7 +597,7 @@
   width: 100%;
   height: 100%;
   max-width: none;
-  border-radius: 6px;
+  border-radius: 8px;
   pointer-events: none;
   filter: blur(42px) saturate(1.65) brightness(1.05);
   transform: scale(1.04);
@@ -626,7 +611,7 @@
     color-mix(in srgb, var(--amb-2, #654327) 78%, var(--paper-50)) 100%
   );
   opacity: 0.68;
-  transition: opacity 520ms var(--ease-soft);
+  transition: opacity 420ms var(--ease-soft);
 }
 
 .lightbox__aura.is-photo .lightbox__aura-fallback {
@@ -638,7 +623,7 @@
   object-fit: cover;
   object-position: 50% 50%;
   opacity: 0;
-  transition: opacity 520ms var(--ease-soft);
+  transition: opacity 420ms var(--ease-soft);
   will-change: opacity;
 }
 
@@ -647,36 +632,21 @@
   opacity: 0.7;
 }
 
-.lightbox__mat {
-  position: relative;
-  z-index: 1;
-  isolation: isolate;
-  width: 100%;
-  padding: clamp(0.48rem, 1.8vw, 0.7rem);
-  border-radius: var(--radius-paper);
-  background-color: var(--paper-50);
-  box-shadow: var(--shadow-lift);
-}
-
-/* The viewer never crops the print, whatever its aspect ratio. */
-.lightbox__mat .artwork__photo {
-  object-fit: contain;
-  object-position: 50% 50%;
-}
-
-.lightbox__margin-note {
-  max-width: 26ch;
-  color: var(--gold-300);
-  font-family: var(--font-hand);
-  font-size: clamp(1.05rem, 1rem + 0.3vw, 1.24rem);
-  line-height: 1.35;
-  text-align: center;
-}
+/* --- Single-slot caption block -------------------------------------------- */
 
 .lightbox__meta {
+  position: relative;
+  z-index: 2;
   width: 100%;
-  max-width: 30rem;
+  max-width: 32rem;
+  min-height: clamp(10.5rem, 24dvh, 13.5rem);
   text-align: center;
+  pointer-events: auto;
+}
+
+.lightbox__caption-swap {
+  position: relative;
+  will-change: opacity, transform;
 }
 
 .lightbox__stamp {
@@ -716,30 +686,40 @@
 }
 
 .lightbox__title {
-  margin-top: 0.55rem;
+  margin-top: 0.5rem;
   overflow-wrap: anywhere;
   color: var(--paper-50);
   font-family: var(--font-display);
-  font-size: clamp(1.85rem, 1.4rem + 2vw, 3.25rem);
+  font-size: clamp(1.75rem, 1.35rem + 1.8vw, 3rem);
   font-weight: 500;
-  line-height: 1.03;
+  line-height: 1.04;
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
 .lightbox__caption {
-  margin-top: 0.75rem;
+  margin-top: 0.65rem;
   color: var(--text-on-dark-soft);
-  font-size: clamp(0.98rem, 0.95rem + 0.2vw, 1.08rem);
-  line-height: 1.65;
+  font-size: clamp(0.96rem, 0.93rem + 0.2vw, 1.06rem);
+  line-height: 1.62;
   text-wrap: pretty;
+}
+
+.lightbox__margin-note {
+  max-width: 30ch;
+  margin: 0.75rem auto 0;
+  color: var(--gold-300);
+  font-family: var(--font-hand);
+  font-size: clamp(1rem, 0.96rem + 0.28vw, 1.18rem);
+  line-height: 1.35;
+  text-align: center;
 }
 
 .lightbox__rule {
   display: block;
   width: 2.75rem;
   height: 1px;
-  margin: 1.05rem auto 0.85rem;
+  margin: 0.95rem auto 0.8rem;
   background-color: var(--gold-500);
 }
 
@@ -757,7 +737,8 @@
   display: none;
 }
 
-/* Navigation controls: bottom-centre on phones */
+/* --- Bottom navigation controls (mobile) ---------------------------------- */
+
 .lightbox__navs {
   position: fixed;
   left: 0;
@@ -768,7 +749,6 @@
   justify-content: center;
   gap: 1rem;
   pointer-events: none;
-  animation: lightbox-chrome-in 320ms var(--ease-out) 110ms both;
 }
 
 .lightbox__nav {
@@ -796,6 +776,10 @@
   transform: scale(0.975);
 }
 
+.lightbox__nav:disabled {
+  opacity: 0.45;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .lightbox__nav:hover {
     background-color: var(--ink-800);
@@ -809,74 +793,89 @@
   }
 }
 
-/* --- Closing: caption dissolves first, aura dims, plate lowers & fades ----- */
+/* --- Unified open choreography (~340ms darkroom emergence) ---------------- */
 
-.lightbox.is-closing .lightbox__backdrop {
-  animation: lightbox-backdrop-out 260ms var(--ease-soft) both;
+.lightbox[data-phase='opening'] .lightbox__backdrop {
+  animation: lightbox-backdrop-in 280ms var(--ease-out) both;
 }
 
-.lightbox.is-closing .lightbox__top,
-.lightbox.is-closing .lightbox__navs {
-  opacity: 0;
-  transition: opacity 160ms var(--ease-in);
+.lightbox[data-phase='opening'] .lightbox__top,
+.lightbox[data-phase='opening'] .lightbox__navs {
+  animation: lightbox-chrome-in 320ms var(--ease-out) 60ms both;
 }
 
-.lightbox.is-closing .lightbox__body .lightbox__meta,
-.lightbox.is-closing .lightbox__body .lightbox__margin-note {
-  animation: lightbox-text-close 140ms var(--ease-in) both;
+.lightbox[data-phase='opening'] .lightbox__meta {
+  animation: lightbox-meta-in 340ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
 }
 
-.lightbox.is-closing .lightbox__body .lightbox__aura {
-  animation: lightbox-aura-out 220ms var(--ease-in) both;
+.lightbox[data-phase='opening'] .lightbox__slide[data-slot='0'] .lightbox__mat {
+  animation: lightbox-plate-lift 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.lightbox.is-closing .lightbox__body .lightbox__frame {
-  animation: lightbox-plate-close 260ms cubic-bezier(0.4, 0, 0.25, 1) both;
+.lightbox[data-phase='opening'] .lightbox__slide[data-slot='0'] .lightbox__aura {
+  animation: lightbox-aura-bloom 360ms var(--ease-soft) 40ms both;
 }
 
-/* Desktop viewer: print left, caption column right, edge arrows */
+/* --- Unified close choreography (~240ms, all chrome + plate + veil) -------- */
+
+.lightbox[data-phase='closing'] .lightbox__backdrop {
+  animation: lightbox-backdrop-out 240ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.lightbox[data-phase='closing'] .lightbox__top,
+.lightbox[data-phase='closing'] .lightbox__navs {
+  animation: lightbox-chrome-out 240ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.lightbox[data-phase='closing'] .lightbox__meta {
+  animation: lightbox-meta-out 240ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.lightbox[data-phase='closing'] .lightbox__mat {
+  animation: lightbox-plate-close 240ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.lightbox[data-phase='closing'] .lightbox__aura {
+  animation: lightbox-aura-out 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* Desktop viewer: fixed stage left, steady caption column right, edge arrows. */
 @media (min-width: 1024px) {
-  .lightbox__body {
+  .lightbox {
+    --lb-stage-h: clamp(300px, 52dvh, 480px);
+    --lb-stage-pad: clamp(20px, 2.4vw, 28px);
+  }
+
+  .lightbox__viewer {
     flex-direction: row;
-    align-items: flex-start;
+    align-items: center;
     justify-content: center;
     gap: clamp(2rem, 4.2vw, 4.75rem);
-    padding-top: calc(env(safe-area-inset-top) + 5rem);
+    padding-top: calc(env(safe-area-inset-top) + 4.75rem);
     padding-bottom: calc(env(safe-area-inset-bottom) + 2.75rem);
     padding-left: max(clamp(5.5rem, 8vw, 8rem), env(safe-area-inset-left));
     padding-right: max(clamp(5.5rem, 8vw, 8rem), env(safe-area-inset-right));
   }
 
-  .lightbox__figure {
+  .lightbox__photo-area {
     flex: 1 1 0;
-    align-items: flex-start;
-    max-width: 43rem;
-    margin-block: auto;
-  }
-
-  .lightbox__stack {
-    align-items: flex-start;
-    gap: 0.75rem;
-    width: min(100%, calc(69svh * var(--art-ratio, 1)), 43rem);
-  }
-
-  .lightbox__mat {
-    padding: 0.72rem;
-  }
-
-  .lightbox__margin-note {
-    text-align: left;
+    max-width: 46rem;
   }
 
   .lightbox__meta {
     flex: 0 0 clamp(16rem, 23vw, 21rem);
     max-width: 21rem;
-    margin-block: auto;
+    min-height: 18rem;
     text-align: left;
   }
 
   .lightbox__stamp {
     justify-content: flex-start;
+  }
+
+  .lightbox__margin-note {
+    margin-inline: 0;
+    text-align: left;
   }
 
   .lightbox__rule {
@@ -916,6 +915,8 @@
   }
 }
 
+/* --- Keyframes ------------------------------------------------------------- */
+
 @keyframes lightbox-backdrop-in {
   from {
     opacity: 0;
@@ -937,9 +938,55 @@
 @keyframes lightbox-chrome-in {
   from {
     opacity: 0;
+    transform: translate3d(0, 10px, 0);
   }
   to {
     opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes lightbox-chrome-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+}
+
+@keyframes lightbox-meta-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes lightbox-meta-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+}
+
+@keyframes lightbox-plate-lift {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale3d(0.92, 0.92, 1);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
 }
 
@@ -952,12 +999,14 @@
   }
 }
 
-@keyframes lightbox-aura-slide-in {
+@keyframes lightbox-plate-close {
   from {
-    opacity: 0.25;
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
   to {
-    opacity: 1;
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale3d(0.94, 0.94, 1);
   }
 }
 
@@ -970,140 +1019,16 @@
   }
 }
 
-@keyframes lightbox-plate-lift {
-  from {
-    opacity: 0.36;
-    transform: translate3d(var(--lift-x, 0px), var(--lift-y, 10px), 0)
-      scale3d(var(--lift-sx, 0.965), var(--lift-sy, 0.965), 1) rotate(var(--lift-rot, 0deg));
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1) rotate(0deg);
-  }
-}
-
-@keyframes lightbox-text-rise {
+@keyframes lightbox-fade {
   from {
     opacity: 0;
-    transform: translate3d(0, 14px, 0);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
   }
 }
 
-@keyframes lightbox-print-in-next {
-  from {
-    opacity: 0;
-    transform: translate3d(28%, 0, 0) rotate(1.6deg) scale3d(0.95, 0.95, 1);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale3d(1, 1, 1);
-  }
-}
-
-@keyframes lightbox-print-in-prev {
-  from {
-    opacity: 0;
-    transform: translate3d(-28%, 0, 0) rotate(-1.6deg) scale3d(0.95, 0.95, 1);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale3d(1, 1, 1);
-  }
-}
-
-@keyframes lightbox-print-out-next {
-  from {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale3d(1, 1, 1);
-  }
-  to {
-    opacity: 0;
-    transform: translate3d(-34%, 0, 0) rotate(-2.2deg) scale3d(0.93, 0.93, 1);
-  }
-}
-
-@keyframes lightbox-print-out-prev {
-  from {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale3d(1, 1, 1);
-  }
-  to {
-    opacity: 0;
-    transform: translate3d(34%, 0, 0) rotate(2.2deg) scale3d(0.93, 0.93, 1);
-  }
-}
-
-@keyframes lightbox-text-in-next {
-  from {
-    opacity: 0;
-    transform: translate3d(16px, 0, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes lightbox-text-in-prev {
-  from {
-    opacity: 0;
-    transform: translate3d(-16px, 0, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes lightbox-text-out-next {
-  from {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    opacity: 0;
-    transform: translate3d(-16px, 0, 0);
-  }
-}
-
-@keyframes lightbox-text-out-prev {
-  from {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    opacity: 0;
-    transform: translate3d(16px, 0, 0);
-  }
-}
-
-@keyframes lightbox-text-close {
-  from {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    opacity: 0;
-    transform: translate3d(0, 6px, 0);
-  }
-}
-
-@keyframes lightbox-plate-close {
-  from {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
-  }
-  to {
-    opacity: 0;
-    transform: translate3d(0, 18px, 0) scale3d(0.94, 0.94, 1);
-  }
-}
-
-@keyframes lightbox-close-fade {
+@keyframes lightbox-fade-out {
   from {
     opacity: 1;
   }
@@ -1112,23 +1037,47 @@
   }
 }
 
-/* Reduced motion: calm fast crossfades, zero slide or rotation. */
+/* --- Reduced motion: crisp opacity-only fades, zero track travel ----------- */
+
 @media (prefers-reduced-motion: reduce) {
-  .memory__aura {
-    transition: none;
+  .lightbox {
+    animation: lightbox-fade 160ms ease both;
   }
 
-  .lightbox__aura {
-    animation: none;
+  .lightbox[data-phase='closing'] {
+    animation: lightbox-fade 160ms ease reverse both;
   }
 
-  .lightbox__backdrop {
-    animation: lightbox-backdrop-in 160ms ease both;
+  .lightbox__track {
+    transition: none !important;
   }
 
-  .lightbox__top,
-  .lightbox__navs {
-    animation: none;
+  .lightbox[data-phase='opening'] .lightbox__backdrop {
+    animation: lightbox-fade 150ms ease both !important;
+  }
+
+  .lightbox[data-phase='closing'] .lightbox__backdrop {
+    animation: lightbox-fade-out 140ms ease both !important;
+  }
+
+  .lightbox[data-phase='opening'] .lightbox__top,
+  .lightbox[data-phase='opening'] .lightbox__navs,
+  .lightbox[data-phase='opening'] .lightbox__meta,
+  .lightbox[data-phase='opening'] .lightbox__slide .lightbox__mat,
+  .lightbox[data-phase='opening'] .lightbox__slide .lightbox__aura {
+    animation: lightbox-fade 170ms ease both !important;
+  }
+
+  .lightbox[data-phase='closing'] .lightbox__top,
+  .lightbox[data-phase='closing'] .lightbox__navs,
+  .lightbox[data-phase='closing'] .lightbox__meta,
+  .lightbox[data-phase='closing'] .lightbox__mat,
+  .lightbox[data-phase='closing'] .lightbox__aura {
+    animation: lightbox-fade-out 140ms ease both !important;
+  }
+
+  .lightbox__frame {
+    transition: none !important;
   }
 
   .lightbox__aura-fallback,
@@ -1136,59 +1085,7 @@
     transition: none;
   }
 
-  .lightbox__body.lightbox__swap--open .lightbox__frame {
-    animation: lightbox-backdrop-in 180ms ease both;
-  }
-
-  .lightbox__body.lightbox__swap--open .lightbox__aura {
-    animation: lightbox-backdrop-in 220ms ease both;
-  }
-
-  .lightbox__body.lightbox__swap--open .lightbox__margin-note,
-  .lightbox__body.lightbox__swap--open .lightbox__meta {
-    animation: lightbox-backdrop-in 200ms ease 40ms both;
-  }
-
-  .lightbox__body.lightbox__swap--next .lightbox__frame,
-  .lightbox__body.lightbox__swap--prev .lightbox__frame,
-  .lightbox__body.lightbox__swap--next .lightbox__aura,
-  .lightbox__body.lightbox__swap--prev .lightbox__aura,
-  .lightbox__body.lightbox__swap--next .lightbox__margin-note,
-  .lightbox__body.lightbox__swap--next .lightbox__meta,
-  .lightbox__body.lightbox__swap--prev .lightbox__margin-note,
-  .lightbox__body.lightbox__swap--prev .lightbox__meta {
-    animation: lightbox-backdrop-in 140ms ease both;
-  }
-
-  .lightbox__body--ghost .lightbox__frame,
-  .lightbox__body--ghost .lightbox__aura,
-  .lightbox__body--ghost .lightbox__margin-note,
-  .lightbox__body--ghost .lightbox__meta {
-    animation: lightbox-backdrop-out 130ms ease both;
-  }
-
-  .lightbox.is-closing .lightbox__backdrop {
-    animation: lightbox-backdrop-out 140ms ease both;
-  }
-
-  .lightbox.is-closing .lightbox__body .lightbox__frame {
-    animation: lightbox-close-fade 140ms ease both;
-  }
-
-  .lightbox.is-closing .lightbox__body .lightbox__aura {
-    animation: lightbox-close-fade 140ms ease both;
-  }
-
-  .lightbox.is-closing .lightbox__body .lightbox__meta,
-  .lightbox.is-closing .lightbox__body .lightbox__margin-note {
-    animation: lightbox-close-fade 100ms ease both;
-  }
-
-  .lightbox.is-closing .lightbox__top,
-  .lightbox.is-closing .lightbox__navs {
-    transition: none;
-  }
-
+  .memory__aura,
   .memory__mat,
   .memory__view,
   .memory__view svg {
@@ -1199,3 +1096,4 @@
     transform: none;
   }
 }
+

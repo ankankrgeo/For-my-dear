@@ -3,7 +3,15 @@ import { createPortal } from 'react-dom';
 import { content } from '../data/content';
 import { useModal } from '../hooks/useModal';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { requestChapterJump, type ChapterId } from './ChapterInterlude';
 import { ArrowRightIcon, CloseIcon } from './icons';
+
+const CHAPTER_BY_SECTION: Record<string, ChapterId> = {
+  memories: 'memories',
+  'voice-notes': 'voices',
+  letter: 'letter',
+  wish: 'wish',
+};
 
 interface ContentsSheetProps {
   open: boolean;
@@ -65,6 +73,14 @@ export function ContentsSheet({ open, onClose }: ContentsSheetProps) {
 
   const handleNavigate = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
     event.preventDefault();
+    const chapter = CHAPTER_BY_SECTION[id];
+    if (chapter && requestChapterJump(chapter, id)) {
+      // The fullscreen interlude takes ownership: it positions the page
+      // behind its opaque veil and returns focus after the sheet closes.
+      window.clearTimeout(navTimer.current);
+      onClose();
+      return;
+    }
     onClose();
     window.clearTimeout(navTimer.current);
     navTimer.current = window.setTimeout(

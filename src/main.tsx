@@ -17,7 +17,7 @@ import './styles/header.css';
 import './styles/hero.css';
 import './styles/plates.css';
 import './styles/memories.css';
-import './styles/chapter-threshold.css';
+import './styles/chapter-interlude.css';
 import './styles/voice.css';
 import './styles/letter.css';
 import './styles/footer.css';

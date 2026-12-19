@@ -132,21 +132,30 @@ const MIDNIGHT_STOP_PAD_SECONDS = 0.05;
 const MIDNIGHT_SOFT_STOP_SECONDS = 0.018;
 
 /**
- * Chapter motif cues: pure-sine archival phrases, one shared patch gain per
- * cue, at most four concurrent voices, zero-anchored envelopes with a 38 ms
- * linear landing to exact zero and a 40 ms stop pad. Every node disconnects on
- * ended. Cues are gated by the running context, mute/duck, the voice cap and
- * their own cooldown so scroll borders never pile up.
+ * Fullscreen chapter interlude cues: pure-sine editorial phrases, one shared
+ * patch gain per cue, at most four concurrent voices, pure sine oscillators
+ * only (zero noise buffers), zero-anchored envelopes with a 38 ms linear
+ * landing to exact zero and a 40 ms stop pad. Every node disconnects on ended.
+ * Cues are gated by the running context, mute/voice duck, the voice cap, and a
+ * short gap; an eviction fades any still-sounding chapter voice over 18 ms
+ * instead of cutting a sounding node.
  */
-const CHAPTER_CUE_GAP_MS = 2600;
+const CHAPTER_CUE_GAP_MS = 450;
 const CHAPTER_TAIL_FADE_SECONDS = 0.038;
 const CHAPTER_STOP_PAD_SECONDS = 0.04;
+const CHAPTER_EVICT_FADE_SECONDS = 0.018;
 const CHAPTER_CUE_DURATIONS: Record<ChapterCue, number> = {
   memories: 2.3,
-  voices: 2.5,
-  letter: 2.2,
-  wish: 2.1,
+  voices: 2.6,
+  letter: 2.1,
+  wish: 1.9,
 };
+
+interface ChapterVoice {
+  osc: OscillatorNode;
+  gain: GainNode;
+  filter: BiquadFilterNode | null;
+}
 
 const LIGHTBOX_SLIDE_GAP_MS = 45;
 const LIGHTBOX_OPEN_DURATION = 0.95;
@@ -241,6 +250,7 @@ export class SoundEngine {
   private activePatches = 0;
   private revealVoices = new Set<RevealVoice>();
   private revealPatch: GainNode | null = null;
+  private chapterVoices = new Set<ChapterVoice>();
   private tapStep = 0;
   private touchStep = 0;
   private lastChapterCueAt = Number.NEGATIVE_INFINITY;
@@ -264,6 +274,8 @@ export class SoundEngine {
       if (!this.reservePatch(CHAPTER_CUE_DURATIONS[kind])) return;
       this.lastChapterCueAt = nowMs;
 
+      // Fade any still-sounding chapter voice instead of cutting it dry.
+      this.stopChapterCue();
       const start = ctx.currentTime + 0.01;
       switch (kind) {
         case 'memories':
@@ -349,6 +361,34 @@ export class SoundEngine {
     }
   };
 
+  /**
+   * Gently fades out any cuing chapter voice (interlude skip, unmount, hide).
+   * Each sounding oscillator ramps linearly to exact zero over 18 ms before it
+   * stops; node cleanup still rides on the regular onended handler.
+   */
+  stopChapterCue = (): void => {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed' || this.chapterVoices.size === 0) return;
+    const now = ctx.currentTime;
+    this.chapterVoices.forEach((voice) => {
+      const { osc, gain } = voice;
+      try {
+        if (typeof gain.gain.cancelAndHoldAtTime === 'function') {
+          gain.gain.cancelAndHoldAtTime(now);
+        } else {
+          const current = gain.gain.value;
+          gain.gain.cancelScheduledValues(now);
+          gain.gain.setValueAtTime(current, now);
+        }
+        gain.gain.linearRampToValueAtTime(0, now + CHAPTER_EVICT_FADE_SECONDS);
+        osc.stop(now + CHAPTER_EVICT_FADE_SECONDS + 0.002);
+      } catch {
+        // The voice already ended or the context closed underneath it.
+      }
+    });
+    this.chapterVoices.clear();
+  };
+
   private canPlayMicro(): boolean {
     return !this.muted && this.duckSources.size === 0 && this.activePatches < MAX_CONCURRENT_SFX;
   }
@@ -424,7 +464,11 @@ export class SoundEngine {
     terminal.connect(patch);
     this.retainPatch(patch);
 
+    const voice: ChapterVoice = { osc, gain, filter };
+    this.chapterVoices.add(voice);
+
     osc.onended = () => {
+      this.chapterVoices.delete(voice);
       try {
         osc.disconnect();
         gain.disconnect();
@@ -439,43 +483,37 @@ export class SoundEngine {
     osc.stop(end + CHAPTER_STOP_PAD_SECONDS);
   }
 
-  /** CHAPTER I — hushed archival plate click + A-minor open-fifth bloom. */
+  /** CHAPTER I — darkroom open-fifth bloom (A4 + E5) with a 12 ms A5 shutter tick. */
   private playMemoriesCue(ctx: AudioContext, bus: AudioNode, t: number): void {
     const patch = this.createMicroPatch(ctx, bus, true);
-    this.noise(ctx, this.warmFilter ?? bus, t, {
-      filter: 'bandpass',
-      frequency: 2100,
-      endFrequency: 900,
-      q: 0.8,
-      attack: 0.004,
-      hold: 0,
-      release: 0.1,
-      peak: 0.042,
-    });
-    this.microVoice(ctx, patch, t + 0.016, { frequency: 440, attack: 0.045, decay: 1.0, peak: 0.15 });
-    this.microVoice(ctx, patch, t + 0.058, { frequency: 659.25, attack: 0.045, decay: 0.9, peak: 0.105 });
+    this.microVoice(ctx, patch, t + 0.012, { frequency: 880, attack: 0.004, decay: 0.05, peak: 0.05 });
+    this.microVoice(ctx, patch, t + 0.03, { frequency: 440, attack: 0.07, decay: 1.12, peak: 0.14, filterHz: 1900 });
+    this.microVoice(ctx, patch, t + 0.075, { frequency: 659.25, attack: 0.07, decay: 1.02, peak: 0.098, filterHz: 2100 });
   }
 
-  /** CHAPTER II — intimate vocal-room fifth, warm low-passed, velvety 120 ms rise. */
+  /** CHAPTER II — E3 room tone + B4/E5, velvety 140 ms attack, warm low-pass rolloff. */
   private playVoicesCue(ctx: AudioContext, bus: AudioNode, t: number): void {
     const patch = this.createMicroPatch(ctx, bus, false);
-    this.microVoice(ctx, patch, t, { frequency: 329.63, attack: 0.12, decay: 1.12, peak: 0.15, filterHz: 1300 });
-    this.microVoice(ctx, patch, t + 0.022, { frequency: 493.88, attack: 0.12, decay: 1.02, peak: 0.105, filterHz: 1500 });
+    this.microVoice(ctx, patch, t, { frequency: 164.81, attack: 0.14, decay: 1.22, peak: 0.16, filterHz: 700 });
+    this.microVoice(ctx, patch, t + 0.022, { frequency: 493.88, attack: 0.14, decay: 1.12, peak: 0.1, filterHz: 1500 });
+    this.microVoice(ctx, patch, t + 0.044, { frequency: 659.25, attack: 0.14, decay: 1.02, peak: 0.07, filterHz: 1900 });
   }
 
-  /** CHAPTER III — reverent celesta-pluck A4 → C5, staggered 110 ms. */
+  /** CHAPTER III — reverent A-minor glass-harp arpeggio A4 → C5 → E5, staggered 135 ms. */
   private playLetterCue(ctx: AudioContext, bus: AudioNode, t: number): void {
     const patch = this.createMicroPatch(ctx, bus, true);
-    this.microVoice(ctx, patch, t, { frequency: 440, attack: 0.02, decay: 0.94, peak: 0.16 });
-    this.microVoice(ctx, patch, t + 0.11, { frequency: 523.25, attack: 0.02, decay: 0.86, peak: 0.135 });
+    this.microVoice(ctx, patch, t, { frequency: 440, attack: 0.022, decay: 0.92, peak: 0.14 });
+    this.microVoice(ctx, patch, t + 0.135, { frequency: 523.25, attack: 0.022, decay: 0.86, peak: 0.12 });
+    this.microVoice(ctx, patch, t + 0.27, { frequency: 659.25, attack: 0.022, decay: 0.8, peak: 0.098 });
   }
 
-  /** CHAPTER IV — airy ascending E5 → A5 → B5 crystalline shimmer, very light. */
+  /** CHAPTER IV — airy ascending E5 → A5 → B5 → E6 shimmer, staggered 115 ms, very light. */
   private playWishCue(ctx: AudioContext, bus: AudioNode, t: number): void {
     const patch = this.createMicroPatch(ctx, bus, true);
-    this.microVoice(ctx, patch, t, { frequency: 659.25, attack: 0.016, decay: 0.68, peak: 0.08 });
-    this.microVoice(ctx, patch, t + 0.12, { frequency: 880, attack: 0.016, decay: 0.64, peak: 0.068 });
-    this.microVoice(ctx, patch, t + 0.24, { frequency: 987.77, attack: 0.016, decay: 0.6, peak: 0.056 });
+    this.microVoice(ctx, patch, t, { frequency: 659.25, attack: 0.018, decay: 0.68, peak: 0.074 });
+    this.microVoice(ctx, patch, t + 0.115, { frequency: 880, attack: 0.018, decay: 0.64, peak: 0.062 });
+    this.microVoice(ctx, patch, t + 0.23, { frequency: 987.77, attack: 0.018, decay: 0.58, peak: 0.05 });
+    this.microVoice(ctx, patch, t + 0.345, { frequency: 1318.51, attack: 0.018, decay: 0.52, peak: 0.036 });
   }
 
   /** Three-beat pure-sine reveal arc (hush pad → glass chimes → resolving shimmer). */

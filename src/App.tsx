@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { haptic, soundEngine } from './audio/soundEngine';
 import { AtmosphereCanvas } from './components/AtmosphereCanvas';
+import { ChapterInterlude } from './components/ChapterInterlude';
 import { ExperienceView } from './components/ExperienceView';
 import { Footer } from './components/Footer';
 import { MidnightReveal } from './components/MidnightReveal';
@@ -317,6 +318,7 @@ export default function App() {
       {reveal ? (
         <MidnightReveal onSeal={handleRevealSeal} onLift={handleRevealLift} onDone={handleRevealDone} />
       ) : null}
+      {keepUnlocked ? <ChapterInterlude enabled={!introActive && !reveal} /> : null}
       <TouchEffects />
     </div>
   );

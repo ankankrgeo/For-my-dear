@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import type { Memory } from '../data/content';
 import { useScrollReveal } from '../hooks/useScrollReveal';
-import { ChapterThreshold } from './ChapterThreshold';
+import { ChapterBridge } from './ChapterInterlude';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Hero } from './Hero';
 import { LetterSection } from './LetterSection';
@@ -16,9 +16,11 @@ interface ExperienceViewProps {
 
 /**
  * The opened 2027 keepsake. Order is the reading path: cover → memories →
- * voice notes → sealed letter → wish. The footer sits outside <main> in App
- * so the contentinfo landmark is top-level. Scroll reveals are set up once for
- * the whole surface so every section shares one arrival language.
+ * voice notes → sealed letter → wish. Static palette bridges keep the page
+ * surface seamless; fullscreen chapter interludes are owned by App. The
+ * footer sits outside <main> in App so the contentinfo landmark is top-level.
+ * Scroll reveals are set up once for the whole surface so every section shares
+ * one arrival language.
  */
 export function ExperienceView({ featuredMemory, celebrating }: ExperienceViewProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -27,15 +29,15 @@ export function ExperienceView({ featuredMemory, celebrating }: ExperienceViewPr
   return (
     <div className="experience" ref={rootRef}>
       <Hero featuredMemory={featuredMemory} celebrating={celebrating} />
-      <ChapterThreshold kind="memories" />
+      <ChapterBridge chapter="memories" />
       <ErrorBoundary scope="memories">
         <MemoriesSection />
       </ErrorBoundary>
-      <ChapterThreshold kind="voices" />
+      <ChapterBridge chapter="voices" />
       <VoiceNotesSection />
-      <ChapterThreshold kind="letter" />
+      <ChapterBridge chapter="letter" />
       <LetterSection />
-      <ChapterThreshold kind="wish" />
+      <ChapterBridge chapter="wish" />
       <WishSection />
     </div>
   );

@@ -1,0 +1,1343 @@
+/* ==========================================================================
+   Chapter bridges + fullscreen symbolic chapter interludes
+   Compositor-only motion: transform, opacity, and SVG stroke-dashoffset.
+   ========================================================================== */
+
+/* --- Static surface bridges (48–72px seamless palette seams) -------------- */
+
+.chapter-bridge {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: clamp(48px, 7vw, 72px);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.chapter-bridge--memories {
+  background:
+    radial-gradient(44% 90% at 50% 50%, rgba(214, 176, 109, 0.14) 0%, transparent 72%),
+    linear-gradient(
+      180deg,
+      var(--ink-950) 0%,
+      var(--ink-900) 26%,
+      color-mix(in srgb, var(--ink-800) 68%, var(--gold-700)) 46%,
+      color-mix(in srgb, var(--ink-700) 42%, var(--paper-200)) 64%,
+      var(--paper-100) 86%,
+      var(--paper-50) 100%
+    );
+}
+
+.chapter-bridge--voices {
+  background:
+    radial-gradient(44% 90% at 50% 50%, rgba(214, 176, 109, 0.12) 0%, transparent 72%),
+    linear-gradient(
+      180deg,
+      var(--paper-100) 0%,
+      var(--paper-200) 16%,
+      color-mix(in srgb, var(--gold-500) 32%, var(--paper-300)) 32%,
+      color-mix(in srgb, var(--ink-700) 58%, var(--ink-800)) 52%,
+      var(--ink-850) 76%,
+      color-mix(in srgb, var(--ink-850) 80%, var(--gold-700)) 100%
+    );
+}
+
+.chapter-bridge--letter {
+  background:
+    radial-gradient(44% 96% at 50% 52%, rgba(232, 184, 108, 0.1) 0%, rgba(232, 184, 108, 0.03) 46%, transparent 74%),
+    linear-gradient(180deg, var(--ink-950) 0%, var(--ink-900) 44%, var(--ink-950) 100%);
+}
+
+.chapter-bridge--wish {
+  background:
+    radial-gradient(44% 90% at 50% 50%, rgba(214, 176, 109, 0.16) 0%, transparent 72%),
+    linear-gradient(
+      180deg,
+      var(--ink-950) 0%,
+      var(--ink-900) 26%,
+      color-mix(in srgb, var(--ink-800) 64%, var(--gold-700)) 46%,
+      color-mix(in srgb, var(--ink-700) 40%, var(--paper-300)) 64%,
+      var(--paper-200) 84%,
+      var(--paper-50) 100%
+    );
+}
+
+/* Invisible under full motion; becomes the calm in-flow chapter heading under
+   prefers-reduced-motion (see bottom of file). */
+.chapter-bridge__static {
+  display: none;
+}
+
+/* ==========================================================================
+   Fullscreen chapter interlude shell
+   ========================================================================== */
+
+.chapter-interlude {
+  --ci-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ci-ease-in: cubic-bezier(0.5, 0, 0.75, 0);
+  position: fixed;
+  inset: 0;
+  z-index: 380;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: none;
+  overscroll-behavior: contain;
+  cursor: pointer;
+  color: var(--text-on-dark);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chapter-interlude[data-phase='out'] {
+  pointer-events: auto;
+}
+
+.ci-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.chapter-interlude--memories .ci-sheet {
+  background:
+    radial-gradient(52% 48% at 50% 48%, rgba(214, 176, 109, 0.16) 0%, rgba(214, 176, 109, 0.04) 44%, transparent 74%),
+    radial-gradient(120% 90% at 50% 112%, rgba(90, 42, 35, 0.26) 0%, transparent 62%),
+    linear-gradient(180deg, var(--ink-950) 0%, #120d0a 52%, var(--ink-900) 100%);
+}
+
+/* Luminous gold horizon skirt on the lifting darkroom sheet. */
+.chapter-interlude--memories .ci-sheet::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: clamp(64px, 12vh, 120px);
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(214, 176, 109, 0.32) 58%,
+    rgba(237, 210, 154, 0.72) 86%,
+    rgba(251, 243, 228, 0.92) 100%
+  );
+}
+
+.chapter-interlude--voices .ci-sheet {
+  background:
+    radial-gradient(52% 44% at 50% 50%, rgba(232, 184, 108, 0.1) 0%, transparent 72%),
+    linear-gradient(
+      180deg,
+      var(--ink-950) 0%,
+      color-mix(in srgb, var(--ink-900) 88%, var(--gold-700)) 54%,
+      var(--ink-950) 100%
+    );
+}
+
+.chapter-interlude--letter .ci-sheet {
+  background:
+    radial-gradient(44% 54% at 50% 42%, rgba(232, 184, 108, 0.13) 0%, rgba(232, 184, 108, 0.04) 46%, transparent 74%),
+    linear-gradient(180deg, #0c0806 0%, var(--ink-900) 48%, #0c0806 100%);
+}
+
+.chapter-interlude--wish .ci-sheet {
+  background:
+    radial-gradient(60% 40% at 50% 118%, rgba(214, 176, 109, 0.42) 0%, rgba(214, 176, 109, 0.12) 42%, transparent 70%),
+    linear-gradient(180deg, #090705 0%, var(--ink-950) 46%, var(--ink-900) 100%);
+}
+
+.chapter-interlude .ci-horizon-sweep {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -18%;
+  height: 72%;
+  pointer-events: none;
+  background: linear-gradient(0deg, rgba(214, 176, 109, 0.38) 0%, rgba(237, 210, 154, 0.16) 38%, transparent 74%);
+  transform: translate3d(0, 100%, 0);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.chapter-interlude .ci-dawn {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(251, 243, 228, 0.06) 0%,
+    rgba(242, 230, 209, 0.18) 46%,
+    rgba(237, 210, 154, 0.42) 78%,
+    rgba(251, 243, 228, 0.78) 100%
+  );
+  opacity: 0;
+  transform: translate3d(0, 14%, 0);
+  will-change: transform, opacity;
+}
+
+.chapter-interlude .ci-letter-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 62% at 50% 44%, transparent 0%, rgba(5, 3, 2, 0.34) 100%);
+}
+
+.ci-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* --- Shared lockup --------------------------------------------------------- */
+
+.ci-lockup {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.55rem, 1.7vh, 0.95rem);
+  padding-left: clamp(1.25rem, 5vw, 3rem);
+  padding-right: clamp(1.25rem, 5vw, 3rem);
+  text-align: center;
+  pointer-events: none;
+}
+
+.chapter-interlude--voices .ci-lockup {
+  padding-bottom: clamp(6rem, 16vh, 9rem);
+}
+
+.chapter-interlude--letter .ci-lockup {
+  padding-top: clamp(7rem, 22vh, 12rem);
+}
+
+.chapter-interlude--wish .ci-lockup {
+  padding-top: clamp(5rem, 16vh, 9rem);
+}
+
+.ci-kicker,
+.ci-title,
+.ci-sub {
+  margin: 0;
+}
+
+.ci-mask {
+  display: block;
+  overflow: hidden;
+  padding-block: 0.1em 0.16em;
+}
+
+.ci-kicker .ci-mask {
+  padding-block: 0.14em;
+}
+
+.ci-kicker__inner {
+  display: inline-block;
+  color: var(--gold-400);
+  font-family: var(--font-mono);
+  font-size: clamp(0.66rem, 0.6rem + 0.25vw, 0.8rem);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  will-change: transform, opacity;
+}
+
+.ci-title__inner {
+  display: inline-block;
+  color: var(--paper-50);
+  font-family: var(--font-display);
+  font-size: clamp(2.7rem, 8.4vw, 6.2rem);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  will-change: transform, opacity;
+}
+
+.ci-sub__inner {
+  display: inline-block;
+  color: var(--gold-300);
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 0.92rem + 1.4vw, 1.75rem);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.3;
+  will-change: transform, opacity;
+}
+
+.ci-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(1.15rem, env(safe-area-inset-bottom));
+  margin: 0;
+  color: rgba(243, 233, 216, 0.56);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.22em;
+  text-align: center;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+/* --- Shared motif frame ---------------------------------------------------- */
+
+.ci-motif {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Entry choreography (data-phase="in")
+   ========================================================================== */
+
+.chapter-interlude[data-phase='in'] .ci-sheet {
+  animation: ci-sheet-in 240ms var(--ease-out) both;
+}
+
+.chapter-interlude[data-phase='in'] .ci-kicker__inner {
+  animation: ci-mask-rise 620ms var(--ci-ease-out) 110ms both;
+}
+
+.chapter-interlude[data-phase='in'] .ci-title__inner {
+  animation: ci-mask-rise 760ms var(--ci-ease-out) 180ms both;
+}
+
+.chapter-interlude[data-phase='in'] .ci-sub__inner {
+  animation: ci-mask-rise 760ms var(--ci-ease-out) 320ms both;
+}
+
+.chapter-interlude[data-phase='in'] .ci-hint {
+  animation: ci-hint-in 560ms ease-out 560ms both;
+}
+
+/* --------------------------------------------------------------------------
+   CHAPTER I — Darkroom aperture & viewfinder lock-on
+   -------------------------------------------------------------------------- */
+
+.chapter-interlude[data-phase='in'].chapter-interlude--memories .ci-sheet {
+  animation-duration: 220ms;
+}
+
+.chapter-interlude--memories .ci-exposure {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(78vmin, 44rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(237, 210, 154, 0.3) 0%,
+    rgba(214, 176, 109, 0.14) 34%,
+    rgba(214, 176, 109, 0.04) 58%,
+    transparent 72%
+  );
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0) scale3d(0.62, 0.62, 1);
+  will-change: transform, opacity;
+}
+
+.chapter-interlude--memories .ci-crop {
+  position: absolute;
+  width: clamp(44px, 8.5vmin, 86px);
+  height: clamp(44px, 8.5vmin, 86px);
+  border: 0 solid var(--gold-400);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.chapter-interlude--memories .ci-crop--tl {
+  top: clamp(22px, 6.5vmin, 60px);
+  left: clamp(22px, 6.5vmin, 60px);
+  border-top-width: 1px;
+  border-left-width: 1px;
+  --ci-crop-x: -46vw;
+  --ci-crop-y: -46vh;
+}
+
+.chapter-interlude--memories .ci-crop--tr {
+  top: clamp(22px, 6.5vmin, 60px);
+  right: clamp(22px, 6.5vmin, 60px);
+  border-top-width: 1px;
+  border-right-width: 1px;
+  --ci-crop-x: 46vw;
+  --ci-crop-y: -46vh;
+}
+
+.chapter-interlude--memories .ci-crop--bl {
+  bottom: clamp(22px, 6.5vmin, 60px);
+  left: clamp(22px, 6.5vmin, 60px);
+  border-bottom-width: 1px;
+  border-left-width: 1px;
+  --ci-crop-x: -46vw;
+  --ci-crop-y: 46vh;
+}
+
+.chapter-interlude--memories .ci-crop--br {
+  bottom: clamp(22px, 6.5vmin, 60px);
+  right: clamp(22px, 6.5vmin, 60px);
+  border-bottom-width: 1px;
+  border-right-width: 1px;
+  --ci-crop-x: 46vw;
+  --ci-crop-y: 46vh;
+}
+
+.chapter-interlude--memories .ci-reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(120px, 26vmin, 220px);
+  height: clamp(120px, 26vmin, 220px);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.chapter-interlude--memories .ci-reticle__ring {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(214, 176, 109, 0.52);
+  border-radius: 50%;
+}
+
+.chapter-interlude--memories .ci-reticle__ring--inner {
+  inset: 18%;
+  border-color: rgba(214, 176, 109, 0.32);
+}
+
+.chapter-interlude--memories .ci-reticle__cross {
+  position: absolute;
+  background: rgba(214, 176, 109, 0.3);
+}
+
+.chapter-interlude--memories .ci-reticle__cross--h {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+}
+
+.chapter-interlude--memories .ci-reticle__cross--v {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+}
+
+.chapter-interlude--memories .ci-reticle__blade {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 43%;
+  height: 43%;
+  border: 1px solid rgba(237, 210, 154, 0.5);
+  transform: translate3d(-50%, -50%, 0) rotate(45deg);
+}
+
+.chapter-interlude[data-phase='in'].chapter-interlude--memories .ci-exposure {
+  animation: ci-exposure-pulse 1120ms var(--ci-ease-out) 70ms both;
+}
+
+.chapter-interlude[data-phase='in'].chapter-interlude--memories .ci-crop {
+  animation: ci-crop-in 820ms var(--ci-ease-out) 110ms both;
+}
+
+.chapter-interlude[data-phase='in'].chapter-interlude--memories .ci-reticle {
+  animation: ci-reticle-lock 1020ms var(--ci-ease-out) 150ms both;
+}
+
+/* --------------------------------------------------------------------------
+   CHAPTER II — Intimate listening room & acoustic ripples
+   -------------------------------------------------------------------------- */
+
+.chapter-interlude--voices .ci-ripple {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(220px, 58vmin, 520px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(214, 176, 109, 0.54);
+  border-radius: 50%;
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0) scale3d(0.25, 0.25, 1);
+  will-change: transform, opacity;
+}
+
+.chapter-interlude--voices .ci-ripple--2 {
+  border-color: rgba(214, 176, 109, 0.4);
+}
+
+.chapter-interlude--voices .ci-ripple--3 {
+  border-color: rgba(214, 176, 109, 0.27);
+}
+
+.chapter-interlude--voices .ci-voice-horizon {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 62%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(214, 176, 109, 0.48) 22%,
+    rgba(237, 210, 154, 0.74) 50%,
+    rgba(214, 176, 109, 0.48) 78%,
+    transparent 100%
+  );
+  opacity: 0;
+  transform: scaleX(0.2);
+  will-change: transform, opacity;
+}
+
+.chapter-interlude--voices .ci-waveform {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(7px, 2vw, 13px);
+  height: clamp(72px, 15vmin, 108px);
+  transform: translate3d(-50%, -50%, 0);
+}
+
+.chapter-interlude--voices .ci-waveform__bar {
+  width: 2px;
+  height: var(--ci-h, 44px);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(180deg, var(--gold-300), var(--gold-500));
+  opacity: 0;
+  transform-origin: center center;
+  transform: scaleY(0.08);
+  will-change: transform, opacity;
+}
+
+/* Ripples expand independently of the phase switch so they keep breathing
+   through the exit veil instead of vanishing mid-ring. */
+.chapter-interlude--voices .ci-ripple--1 {
+  animation: ci-ripple-expand 1340ms cubic-bezier(0.16, 1, 0.3, 1) 160ms both;
+}
+
+.chapter-interlude--voices .ci-ripple--2 {
+  animation: ci-ripple-expand 1340ms cubic-bezier(0.16, 1, 0.3, 1) 360ms both;
+}
+
+.chapter-interlude--voices .ci-ripple--3 {
+  animation: ci-ripple-expand 1340ms cubic-bezier(0.16, 1, 0.3, 1) 560ms both;
+}
+
+.chapter-interlude[data-phase='in'].chapter-interlude--voices .ci-voice-horizon {
+  animation: ci-horizon-in 820ms var(--ease-out) 220ms both;
+}
+
+.chapter-interlude[data-phase='in'].chapter-interlude--voices .ci-waveform__bar {
+  animation: ci-bar-rise 760ms var(--ci-ease-out) calc(240ms + var(--ci-i, 0) * 32ms) both;
+}
+
+/* --------------------------------------------------------------------------
+   CHAPTER III — Calligraphic flourish & oxblood wax seal
+   -------------------------------------------------------------------------- */
+
+.chapter-interlude--letter .ci-flourish {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: min(88vw, 66rem);
+  height: auto;
+  transform: translate3d(-50%, -50%, 0);
+  overflow: visible;
+  will-change: opacity;
+}
+
+.chapter-interlude--letter .ci-flourish__path {
+  fill: none;
+  stroke: var(--gold-400);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  opacity: 0.9;
+}
+
+.chapter-interlude--letter .ci-flourish__path--fine {
+  stroke: rgba(237, 210, 154, 0.52);
+  stroke-width: 1;
+}
+
+.chapter-interlude--letter .ci-wax-wrap {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: clamp(76px, 15vmin, 116px);
+  height: clamp(76px, 15vmin, 116px);
+  transform: translate3d(-50%, -50%, 0);
+}
+
+.chapter-interlude--letter .ci-wax-halo {
+  position: absolute;
+  inset: -46%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(237, 210, 154, 0.42) 0%,
+    rgba(214, 176, 109, 0.16) 38%,
+    transparent 70%
+  );
+  opacity: 0;
+  transform: scale3d(0.6, 0.6, 1);
+  will-change: transform, opacity;
+}
+
+.chapter-interlude--letter .ci-wax-seal {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 47% 53% 50% 51% / 52% 48% 53% 47%;
+  background: radial-gradient(
+    circle at 34% 28%,
+    color-mix(in srgb, var(--wax-400) 82%, var(--paper-50)) 0%,
+    var(--wax-500) 42%,
+    var(--wax-600) 72%,
+    var(--wax-700) 100%
+  );
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 238, 210, 0.12),
+    inset 0 -6px 14px rgba(60, 15, 8, 0.5),
+    0 10px 24px -10px rgba(5, 3, 2, 0.8);
+  opacity: 0;
+  transform: translate3d(0, 0, 0) scale3d(1.16, 1.16, 1);
+  will-change: transform, opacity;
+}
+
+.chapter-interlude--letter .ci-wax-ring {
+  position: absolute;
+  inset: 14%;
+  border: 1px solid rgba(237, 210, 154, 0.52);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(109, 39, 26, 0.4);
+}
+
+.chapter-interlude--letter .ci-wax-initials {
+  position: relative;
+  z-index: 1;
+  color: var(--gold-300);
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 3.2vmin, 1.65rem);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 0 rgba(109, 39, 26, 0.6);
+}
+
+.chapter-interlude[data-phase='in'].chapter-interlude--letter .ci-flourish__path {
+  animation: ci-flourish-trace 680ms var(--ci-ease-out) 80ms both;
+}
+
+.chapter-interlude[data-phase='in'].chapter-interlude--letter .ci-flourish__path--fine {
+  animation: ci-flourish-trace 720ms var(--ci-ease-out) 220ms both;
+}
+
+.chapter-interlude[data-phase='in'].chapter-interlude--letter .ci-wax-seal {
+  animation: ci-wax-press 640ms var(--ci-ease-out) 520ms both;
+}
+
+.chapter-interlude[data-phase='in'].chapter-interlude--letter .ci-wax-halo {
+  animation: ci-wax-halo 900ms var(--ci-ease-out) 520ms both;
+}
+
+/* --------------------------------------------------------------------------
+   CHAPTER IV — Midnight star ascension & champagne dawn
+   -------------------------------------------------------------------------- */
+
+.chapter-interlude--wish .ci-motes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.chapter-interlude--wish .ci-mote {
+  position: absolute;
+  left: var(--ci-x, 50%);
+  top: var(--ci-y, 50%);
+  width: var(--ci-size, 3px);
+  height: var(--ci-size, 3px);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(245, 225, 180, 0.95) 0%, rgba(214, 176, 109, 0.55) 45%, transparent 72%);
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  will-change: transform, opacity;
+}
+
+.chapter-interlude--wish .ci-filament {
+  position: absolute;
+  left: 50%;
+  bottom: 64%;
+  width: 1px;
+  height: clamp(9rem, 28vh, 16rem);
+  margin-left: -0.5px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(214, 176, 109, 0.35) 20%,
+    var(--gold-300) 74%,
+    transparent 100%
+  );
+  opacity: 0;
+  transform-origin: bottom center;
+  transform: scaleY(0);
+  will-change: transform, opacity;
+}
+
+.chapter-interlude--wish .ci-star-wrap {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  width: clamp(48px, 10vmin, 76px);
+  height: clamp(48px, 10vmin, 76px);
+  transform: translate3d(-50%, -50%, 0);
+}
+
+.chapter-interlude--wish .ci-star {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--gold-300);
+  opacity: 0;
+  transform: translate3d(0, 22vh, 0) scale3d(0.55, 0.55, 1);
+  will-change: transform, opacity;
+}
+
+.chapter-interlude--wish .ci-star::before {
+  content: '';
+  position: absolute;
+  inset: -48%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(237, 210, 154, 0.42) 0%, transparent 70%);
+}
+
+.chapter-interlude--wish .ci-star svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: currentColor;
+}
+
+.chapter-interlude[data-phase='in'].chapter-interlude--wish .ci-horizon-sweep {
+  animation: ci-horizon-sweep 240ms var(--ease-out) both;
+}
+
+.chapter-interlude[data-phase='in'].chapter-interlude--wish .ci-dawn {
+  animation: ci-dawn-in 620ms ease-out 520ms both;
+}
+
+.chapter-interlude[data-phase='in'].chapter-interlude--wish .ci-filament {
+  animation: ci-filament-draw 760ms var(--ci-ease-out) 80ms both;
+}
+
+.chapter-interlude[data-phase='in'].chapter-interlude--wish .ci-star {
+  animation: ci-star-ascend 980ms var(--ci-ease-out) 120ms both;
+}
+
+.chapter-interlude[data-phase='in'].chapter-interlude--wish .ci-mote {
+  animation: ci-mote-twinkle var(--ci-duration, 3200ms) ease-in-out var(--ci-delay, 200ms) both;
+}
+
+/* ==========================================================================
+   Exit choreography (data-phase="out")
+   ========================================================================== */
+
+.chapter-interlude[data-phase='out'] .ci-lockup {
+  animation: ci-lockup-out 220ms var(--ease-in) both;
+}
+
+.chapter-interlude[data-phase='out'] .ci-hint {
+  animation: ci-hint-out 180ms ease both;
+}
+
+/* Memories: brackets fly outward; luminous sheet lifts away. */
+.chapter-interlude[data-phase='out'].chapter-interlude--memories .ci-sheet {
+  animation: ci-sheet-lift 420ms cubic-bezier(0.65, 0, 0.25, 1) both;
+}
+
+.chapter-interlude[data-phase='out'].chapter-interlude--memories .ci-crop {
+  animation: ci-crop-out 420ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.chapter-interlude[data-phase='out'].chapter-interlude--memories .ci-reticle {
+  animation: ci-reticle-out 360ms ease both;
+}
+
+.chapter-interlude[data-phase='out'].chapter-interlude--memories .ci-exposure {
+  animation: ci-exposure-out 380ms ease both;
+}
+
+/* Voices: waveform folds to a horizon line; velvet veil parts. */
+.chapter-interlude[data-phase='out'].chapter-interlude--voices .ci-sheet {
+  animation: ci-sheet-voices-out 420ms var(--ease-soft) both;
+}
+
+.chapter-interlude[data-phase='out'].chapter-interlude--voices .ci-waveform__bar {
+  animation: ci-bar-fold 360ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.chapter-interlude[data-phase='out'].chapter-interlude--voices .ci-voice-horizon {
+  animation: ci-horizon-out 380ms ease both;
+}
+
+
+
+/* Letter: wax crest lifts and dissolves; envelope fog fades. */
+.chapter-interlude[data-phase='out'].chapter-interlude--letter .ci-sheet {
+  animation: ci-sheet-letter-out 420ms var(--ease-soft) both;
+}
+
+.chapter-interlude[data-phase='out'].chapter-interlude--letter .ci-wax-seal {
+  animation: ci-wax-lift 420ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.chapter-interlude[data-phase='out'].chapter-interlude--letter .ci-wax-halo {
+  animation: ci-aura-fade-out 360ms ease both;
+}
+
+.chapter-interlude[data-phase='out'].chapter-interlude--letter .ci-flourish {
+  animation: ci-flourish-out 360ms ease both;
+}
+
+/* Wish: dawn wash lifts away; star and filament dissolve. */
+.chapter-interlude[data-phase='out'].chapter-interlude--wish .ci-sheet {
+  animation: ci-sheet-wish-out 440ms ease both;
+}
+
+.chapter-interlude[data-phase='out'].chapter-interlude--wish .ci-dawn {
+  animation: ci-dawn-lift 440ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.chapter-interlude[data-phase='out'].chapter-interlude--wish .ci-horizon-sweep {
+  animation: ci-horizon-sweep-out 400ms ease both;
+}
+
+.chapter-interlude[data-phase='out'].chapter-interlude--wish .ci-star {
+  animation: ci-star-out 420ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.chapter-interlude[data-phase='out'].chapter-interlude--wish .ci-filament {
+  animation: ci-filament-out 420ms ease both;
+}
+
+.chapter-interlude[data-phase='out'].chapter-interlude--wish .ci-motes {
+  animation: ci-aura-fade-out 360ms ease both;
+}
+
+/* Instant gentle skip (~200ms): the whole veil breathes out cleanly. */
+.chapter-interlude[data-skipping='true'] .ci-sheet {
+  animation: ci-skip-fade 200ms var(--ease-soft) both !important;
+}
+
+.chapter-interlude[data-skipping='true'] .ci-stage {
+  animation: ci-skip-fade 180ms ease both !important;
+}
+
+/* ==========================================================================
+   Keyframes
+   ========================================================================== */
+
+@keyframes ci-sheet-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ci-mask-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 112%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ci-hint-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ci-exposure-pulse {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(0.55, 0.55, 1);
+  }
+  45% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.08, 1.08, 1);
+  }
+  70% {
+    opacity: 0.72;
+    transform: translate3d(-50%, -50%, 0) scale3d(1, 1, 1);
+  }
+  100% {
+    opacity: 0.6;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.03, 1.03, 1);
+  }
+}
+
+@keyframes ci-crop-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--ci-crop-x, 0), var(--ci-crop-y, 0), 0) scale3d(1.12, 1.12, 1);
+  }
+  100% {
+    opacity: 0.9;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes ci-crop-out {
+  0% {
+    opacity: 0.9;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--ci-crop-x, 0), var(--ci-crop-y, 0), 0) scale3d(1.16, 1.16, 1);
+  }
+}
+
+@keyframes ci-reticle-lock {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) rotate(-18deg) scale3d(0.82, 0.82, 1);
+  }
+  60% {
+    opacity: 0.88;
+  }
+  100% {
+    opacity: 0.72;
+    transform: translate3d(-50%, -50%, 0) rotate(0deg) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes ci-reticle-out {
+  from {
+    opacity: 0.72;
+    transform: translate3d(-50%, -50%, 0) rotate(0deg) scale3d(1, 1, 1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) rotate(8deg) scale3d(1.12, 1.12, 1);
+  }
+}
+
+@keyframes ci-exposure-out {
+  from {
+    opacity: 0.6;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.03, 1.03, 1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.35, 1.35, 1);
+  }
+}
+
+@keyframes ci-ripple-expand {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(0.25, 0.25, 1);
+  }
+  22% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.85, 1.85, 1);
+  }
+}
+
+@keyframes ci-horizon-in {
+  from {
+    opacity: 0;
+    transform: scaleX(0.2);
+  }
+  to {
+    opacity: 0.5;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes ci-bar-rise {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.08);
+  }
+  58% {
+    opacity: 1;
+    transform: scaleY(1.18);
+  }
+  78% {
+    transform: scaleY(0.92);
+  }
+  100% {
+    opacity: 0.94;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes ci-bar-fold {
+  from {
+    opacity: 0.94;
+    transform: scaleY(1);
+  }
+  to {
+    opacity: 0;
+    transform: scaleY(0.02);
+  }
+}
+
+@keyframes ci-horizon-out {
+  from {
+    opacity: 0.5;
+    transform: scaleX(1);
+  }
+  to {
+    opacity: 0;
+    transform: scaleX(1.12);
+  }
+}
+
+@keyframes ci-flourish-trace {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.9;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+  }
+}
+
+@keyframes ci-wax-press {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale3d(1.16, 1.16, 1);
+  }
+  62% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes ci-wax-halo {
+  0% {
+    opacity: 0;
+    transform: scale3d(0.6, 0.6, 1);
+  }
+  45% {
+    opacity: 1;
+    transform: scale3d(1.12, 1.12, 1);
+  }
+  100% {
+    opacity: 0.72;
+    transform: scale3d(1.25, 1.25, 1);
+  }
+}
+
+@keyframes ci-wax-lift {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -22px, 0) scale3d(0.94, 0.94, 1);
+  }
+}
+
+@keyframes ci-flourish-out {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ci-horizon-sweep {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ci-dawn-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14%, 0);
+  }
+  to {
+    opacity: 0.42;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ci-filament-draw {
+  0% {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+  28% {
+    opacity: 0.78;
+  }
+  100% {
+    opacity: 0.72;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes ci-filament-out {
+  from {
+    opacity: 0.72;
+    transform: scaleY(1);
+  }
+  to {
+    opacity: 0;
+    transform: scaleY(0.72);
+  }
+}
+
+@keyframes ci-star-ascend {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22vh, 0) scale3d(0.55, 0.55, 1);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes ci-star-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0) scale3d(0.82, 0.82, 1);
+  }
+}
+
+@keyframes ci-mote-twinkle {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale3d(0.7, 0.7, 1);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 0.35;
+    transform: translate3d(var(--ci-drift, 8px), -6px, 0) scale3d(1, 1, 1);
+  }
+  75% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0.25;
+    transform: translate3d(var(--ci-drift, 8px), -14px, 0) scale3d(0.85, 0.85, 1);
+  }
+}
+
+@keyframes ci-lockup-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes ci-hint-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ci-sheet-lift {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, -115%, 0);
+  }
+}
+
+@keyframes ci-sheet-voices-out {
+  from {
+    opacity: 1;
+    transform: scale3d(1.03, 1.03, 1);
+  }
+  to {
+    opacity: 0;
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+@keyframes ci-sheet-letter-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 6%, 0);
+  }
+}
+
+@keyframes ci-sheet-wish-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -6%, 0);
+  }
+}
+
+@keyframes ci-dawn-lift {
+  from {
+    opacity: 0.42;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -115%, 0);
+  }
+}
+
+@keyframes ci-aura-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ci-horizon-sweep-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -12%, 0);
+  }
+}
+
+@keyframes ci-skip-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* ==========================================================================
+   Reduced motion: no takeover overlay; calm static chapter heading in flow
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .chapter-interlude {
+    display: none;
+  }
+
+  .chapter-bridge {
+    height: auto;
+    min-height: clamp(6.5rem, 14vw, 9rem);
+    display: grid;
+    place-items: center;
+    padding: 1.6rem 1.25rem;
+  }
+
+  .chapter-bridge__static {
+    display: grid;
+    justify-items: center;
+    gap: 0.3rem;
+    max-width: 40rem;
+    padding: 0.95rem 2rem;
+    border-radius: var(--radius-card);
+    background: radial-gradient(70% 130% at 50% 50%, rgba(15, 11, 8, 0.78) 0%, rgba(15, 11, 8, 0.34) 58%, transparent 84%);
+    text-align: center;
+  }
+
+  .chapter-bridge__kicker {
+    margin: 0;
+    color: var(--gold-400);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+
+  .chapter-bridge__title {
+    margin: 0;
+    color: var(--paper-50);
+    font-family: var(--font-display);
+    font-size: clamp(1.85rem, 1.4rem + 2vw, 2.85rem);
+    font-weight: 500;
+    line-height: 1.08;
+  }
+
+  .chapter-bridge__quote {
+    margin: 0;
+    color: var(--gold-300);
+    font-family: var(--font-display);
+    font-size: clamp(0.95rem, 0.9rem + 0.3vw, 1.1rem);
+    font-style: italic;
+  }
+}
