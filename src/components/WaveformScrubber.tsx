@@ -24,11 +24,34 @@ interface WaveformScrubberProps {
 
 /** Minimalist 28-bar archival waveform (within the 24–32 bar range). */
 const DISPLAY_BAR_COUNT = 28;
-const FALLBACK_BARS = Array.from({ length: DISPLAY_BAR_COUNT }, (_, i) => 0.35 + 0.3 * Math.abs(Math.sin(i * 0.52)));
+const REST_BARS = Array.from({ length: DISPLAY_BAR_COUNT }, (_, i) => 0.35 + 0.3 * Math.abs(Math.sin(i * 0.52)));
+
+/** Live speech-band analysis: 85 Hz vocal fundamentals → 4.2 kHz air. */
+const SPEECH_LOW_HZ = 85;
+const SPEECH_HIGH_HZ = 4200;
+const FLOOR_SCALE = 0.14;
+const ATTACK = 0.38;
+const RELEASE = 0.14;
+const FRAME_MS = 1000 / 60;
+
+// Symmetric log-frequency layout: the centre bars listen to bass fundamentals,
+// the outer pairs climb through vocal body to airy consonant harmonics, so the
+// whole waveform lights up instead of bunching on the left three bars.
+const BAND_POSITIONS = new Float32Array(DISPLAY_BAR_COUNT);
+const BAND_EDGES = new Float32Array(DISPLAY_BAR_COUNT);
+{
+  const half = (DISPLAY_BAR_COUNT - 1) / 2;
+  const ratio = SPEECH_HIGH_HZ / SPEECH_LOW_HZ;
+  for (let i = 0; i < DISPLAY_BAR_COUNT; i += 1) {
+    const edge = Math.abs(i - half) / half;
+    BAND_EDGES[i] = edge;
+    BAND_POSITIONS[i] = SPEECH_LOW_HZ * Math.pow(ratio, edge);
+  }
+}
 
 /** Resample the engine's 52 decoded/fallback peaks into 28 balanced bars. */
 function resamplePeaks(peaks: number[], count: number): number[] {
-  if (peaks.length === 0) return FALLBACK_BARS;
+  if (peaks.length === 0) return REST_BARS;
   const result: number[] = [];
   for (let i = 0; i < count; i += 1) {
     const start = Math.floor((i * peaks.length) / count);
@@ -50,11 +73,13 @@ function resamplePeaks(peaks: number[], count: number): number[] {
  * and commit one seek on release; vertical swipes still scroll the page
  * (touch-action: pan-y). Keyboard: ←/→ ±5s, PageUp/PageDown ±10s, Home/End.
  *
- * While playing, one rAF loop drives the bars through GPU transform: scaleY().
- * When the synthesized demo analyser has real signal it maps smoothed frequency
- * bins across the bars; otherwise (real-file audio, muted/flat levels) a
- * deterministic multi-harmonic speech envelope keeps the waveform alive.
- * The loop only exists while this card is playing and is cancelled on pause,
+ * While playing, one rAF loop drives all 28 bars directly through DOM refs
+ * (zero React re-renders) with transform: scaleY(). The engine exposes a live
+ * AnalyserNode for real recordings (and the synthesized demo bus); its bytes
+ * are mapped across 85 Hz–4.2 kHz on a symmetric logarithmic curve and shaped
+ * with asymmetric attack/release smoothing. A live analyser is always the sole
+ * driver; the harmonic fallback cadence runs only when no analyser is attached.
+ * The loop exists only while this card is playing and is cancelled on pause,
  * end, or unmount. Paused/reduced-motion states rest at the sculpted profile.
  */
 export function WaveformScrubber({
@@ -95,60 +120,73 @@ export function WaveformScrubber({
     }
 
     let rafId = 0;
-    const levels = new Float32Array(DISPLAY_BAR_COUNT).fill(1);
-    const weights = bars.map((value) => 0.72 + 0.28 * value);
+    const levels = new Float32Array(DISPLAY_BAR_COUNT).fill(FLOOR_SCALE);
+    const weights = bars.map((value) => 0.78 + 0.22 * value);
+    const bandBins = new Float32Array(DISPLAY_BAR_COUNT);
     let spectrumAnalyser: AnalyserNode | null = null;
     let spectrum: Uint8Array<ArrayBuffer> | null = null;
     let lastNow = 0;
 
     const frame = (now: number) => {
       rafId = window.requestAnimationFrame(frame);
-      // Keep the loop around 40 fps on high-refresh displays; plenty smooth,
-      // and cuts bar style writes and thermal load roughly in half.
-      if (now - lastNow < 24) return;
-      lastNow = now;
+
+      // The attached analyser (real file or demo bus) is the sole live driver.
+      const analyser = voiceEngine.getAnalyser();
+      let live = false;
+      if (analyser) {
+        const binCount = analyser.frequencyBinCount;
+        if (spectrumAnalyser !== analyser || !spectrum || spectrum.length !== binCount) {
+          spectrumAnalyser = analyser;
+          spectrum = new Uint8Array(binCount);
+          const binHz = analyser.context.sampleRate / analyser.fftSize || 1;
+          const maxBin = Math.max(0, binCount - 1);
+          for (let i = 0; i < DISPLAY_BAR_COUNT; i += 1) {
+            bandBins[i] = Math.min(maxBin, (BAND_POSITIONS[i] ?? SPEECH_LOW_HZ) / binHz);
+          }
+        }
+        analyser.getByteFrequencyData(spectrum);
+        live = true;
+      }
 
       const anchor = anchorRef.current;
       const elapsed = anchor.at > 0 ? (now - anchor.at) / 1000 : 0;
       const clock = anchor.pos + elapsed;
-
-      let useAnalyser = false;
-      const analyser = voiceEngine.getDemoAnalyser();
-      if (analyser) {
-        if (spectrumAnalyser !== analyser || !spectrum || spectrum.length !== analyser.frequencyBinCount) {
-          spectrumAnalyser = analyser;
-          spectrum = new Uint8Array(analyser.frequencyBinCount);
-        }
-        analyser.getByteFrequencyData(spectrum);
-        let peakBin = 0;
-        const binLimit = Math.min(spectrum.length, 17);
-        for (let b = 1; b < binLimit; b += 1) {
-          if (spectrum[b] > peakBin) peakBin = spectrum[b];
-        }
-        if (peakBin > 12) useAnalyser = true;
-      }
+      // Normalise smoothing to real frame time so 120 Hz feels like 60 Hz.
+      const dt = lastNow > 0 ? Math.min(64, Math.max(8, now - lastNow)) : FRAME_MS;
+      lastNow = now;
+      const attackK = 1 - Math.pow(1 - ATTACK, dt / FRAME_MS);
+      const releaseK = 1 - Math.pow(1 - RELEASE, dt / FRAME_MS);
+      const bins = spectrum ? spectrum.length : 0;
 
       for (let i = 0; i < DISPLAY_BAR_COUNT; i += 1) {
-        const weight = weights[i] ?? 0.85;
+        const weight = weights[i] ?? 0.86;
         let target: number;
 
-        if (useAnalyser && spectrum) {
-          const u = i / (DISPLAY_BAR_COUNT - 1);
-          const rawBin = 1 + u * 14;
-          const lo = Math.floor(rawBin);
-          const hi = Math.min(spectrum.length - 1, lo + 1);
-          const blend = rawBin - lo;
-          const level = ((spectrum[lo] ?? 0) * (1 - blend) + (spectrum[hi] ?? 0) * blend) / 255;
-          target = clamp(0.44 + level * 1.18 * weight, 0.3, 1.3);
+        if (live && spectrum && bins > 0) {
+          const binPos = bandBins[i] ?? 0;
+          const lo = Math.floor(binPos);
+          const hi = Math.min(bins - 1, lo + 1);
+          const blend = binPos - lo;
+          const magnitude = (spectrum[lo] ?? 0) * (1 - blend) + (spectrum[hi] ?? 0) * blend;
+          const normalised = clamp((magnitude - 6) / 190, 0, 1);
+          const shaped = Math.pow(normalised, 0.85) * (0.94 + 0.1 * (BAND_EDGES[i] ?? 0));
+          target = clamp(FLOOR_SCALE + shaped * 1.16 * weight, FLOOR_SCALE, 1.32);
         } else {
+          // Gentle fallback cadence only when no analyser is attached.
           const carrier = Math.sin(clock * 5.6 + i * 0.48 + Math.sin(clock * 1.4) * 1.6);
           const phrase = 0.5 + 0.5 * Math.sin(clock * 2.1 + i * 0.17);
           const breath = 0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(clock * 2.8 + 0.7), 1.4);
           const speech = 0.5 + 0.5 * carrier;
-          target = clamp(0.52 + (0.34 * speech * breath + 0.24 * phrase + 0.16) * weight * 1.25, 0.28, 1.3);
+          target = clamp(
+            FLOOR_SCALE + (0.24 + 0.48 * speech * breath + 0.22 * phrase) * weight,
+            FLOOR_SCALE,
+            1.24,
+          );
         }
 
-        const next = (levels[i] ?? 1) + (target - (levels[i] ?? 1)) * 0.24;
+        const current = levels[i] ?? FLOOR_SCALE;
+        const easing = target > current ? attackK : releaseK;
+        const next = current + (target - current) * easing;
         levels[i] = next;
         const bar = barRefs.current[i];
         if (bar) bar.style.transform = `scaleY(${next.toFixed(3)})`;

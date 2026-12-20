@@ -24,42 +24,76 @@ interface VoiceCardProps {
   rate: number;
 }
 
+const VINYL_GROOVES = [
+  54.2, 52, 49.9, 47.8, 45.7, 43.4, 41.5, 39.4, 37.3, 35.2, 33, 31.1, 29, 26.9, 25,
+] as const;
+
+const VINYL_TRACK_GAPS = [43.4, 33, 25] as const;
+
 /**
- * Recessed darkroom tape window: two brass-hub reels joined by a hairline
- * magnetic tape path. Rotation is pure CSS (transform only) and stays defined
- * at all times with animation-play-state toggled, so pause freezes the reels
- * at their exact current angle instead of snapping back to 0deg.
+ * Heirloom micro-vinyl turntable: an obsidian record with concentric
+ * micro-grooves, an oxblood archival label (A · R + track index), a brass
+ * spindle, a stationary diagonal light sheen above the disc, and a pivoting
+ * antique-gold tonearm. Only the grooved rotor and the tonearm arm move, both
+ * through GPU transform; the rotor's animation stays defined at all times with
+ * animation-play-state toggled so pausing freezes it at its exact angle.
  */
-const TapeDeck = memo(function TapeDeck() {
+const VinylDeck = memo(function VinylDeck({ trackNumber }: { trackNumber: string }) {
+  const trackIndex = `A${trackNumber.replace(/^0+/, '') || '1'}`;
   return (
     <div className="voice-card__deck" aria-hidden="true">
-      <svg className="voice-card__tape" viewBox="0 0 360 78" focusable="false">
-        <path className="voice-card__tape-path" d="M110 39 C150 66 210 66 250 39" />
-        <path className="voice-card__tape-path voice-card__tape-path--faint" d="M110 39 C150 30 210 30 250 39" />
-        <rect className="voice-card__tape-head" x="167" y="58" width="26" height="9" rx="2" />
+      <span className="voice-card__deck-mark">
+        <span>{`SIDE A · ${trackNumber}`}</span>
+        <span>33⅓ RPM</span>
+      </span>
+      <div className="voice-card__deck-stage">
+        <div className="voice-card__platter">
+          <svg className="voice-card__disc" viewBox="0 0 120 120" focusable="false">
+            <g className="voice-card__disc-rotor">
+              <circle className="voice-card__vinyl-rim" cx="60" cy="60" r="57.4" />
+              <circle className="voice-card__vinyl" cx="60" cy="60" r="55.2" />
+              {VINYL_GROOVES.map((r, i) => (
+                <circle
+                  key={`g-${r}`}
+                  className={`voice-card__groove${i % 4 === 1 ? ' is-bright' : ''}`}
+                  cx="60"
+                  cy="60"
+                  r={r}
+                />
+              ))}
+              {VINYL_TRACK_GAPS.map((r) => (
+                <circle key={`t-${r}`} className="voice-card__groove-gap" cx="60" cy="60" r={r} />
+              ))}
+              <circle className="voice-card__label" cx="60" cy="60" r="22.6" />
+              <circle className="voice-card__label-ring" cx="60" cy="60" r="21.2" />
+              <circle className="voice-card__label-ring voice-card__label-ring--fine" cx="60" cy="60" r="17" />
+              <path className="voice-card__label-ticks" d="M60 38.6 V41 M81.4 60 H79 M60 81.4 V79 M38.6 60 H41" />
+              <text className="voice-card__label-title" x="60" y="53.4" textAnchor="middle">
+                A · R
+              </text>
+              <text className="voice-card__label-index" x="60" y="72.4" textAnchor="middle">
+                {trackIndex}
+              </text>
+              <circle className="voice-card__label-hole" cx="60" cy="60" r="3.6" />
+            </g>
+            <circle className="voice-card__spindle" cx="60" cy="60" r="2.5" />
+            <circle className="voice-card__spindle-glint" cx="59.3" cy="59.1" r="0.8" />
+          </svg>
+          <span className="voice-card__vinyl-sheen" />
+        </div>
 
-        <g className="voice-card__reel voice-card__reel--left">
-          <circle className="voice-card__reel-rim" cx="84" cy="39" r="26" />
-          <circle className="voice-card__reel-pack" cx="84" cy="39" r="20" />
-          <path
-            className="voice-card__reel-spokes"
-            d="M84 18 V29 M84 49 V60 M63 39 H74 M94 39 H105 M69.1 24.1 L76.9 31.9 M91.1 46.1 L98.9 53.9 M98.9 24.1 L91.1 31.9 M76.9 46.1 L69.1 53.9"
-          />
-          <circle className="voice-card__reel-hub" cx="84" cy="39" r="7.5" />
-          <circle className="voice-card__reel-pin" cx="84" cy="39" r="2.2" />
-        </g>
-
-        <g className="voice-card__reel voice-card__reel--right">
-          <circle className="voice-card__reel-rim" cx="276" cy="39" r="26" />
-          <circle className="voice-card__reel-pack" cx="276" cy="39" r="16" />
-          <path
-            className="voice-card__reel-spokes"
-            d="M276 18 V29 M276 49 V60 M255 39 H266 M286 39 H297 M261.1 24.1 L268.9 31.9 M283.1 46.1 L290.9 53.9 M290.9 24.1 L283.1 31.9 M268.9 46.1 L261.1 53.9"
-          />
-          <circle className="voice-card__reel-hub" cx="276" cy="39" r="7.5" />
-          <circle className="voice-card__reel-pin" cx="276" cy="39" r="2.2" />
-        </g>
-      </svg>
+        <svg className="voice-card__tonearm" viewBox="0 0 40 104" focusable="false">
+          <circle className="tonearm__gimbal-base" cx="26" cy="14" r="8.2" />
+          <circle className="tonearm__gimbal-ring" cx="26" cy="14" r="5.4" />
+          <g className="voice-card__tonearm-arm">
+            <rect className="tonearm__weight" x="20.6" y="1.2" width="10.8" height="9.2" rx="2.6" />
+            <path className="tonearm__rod" d="M26 14 L10.4 86" />
+            <path className="tonearm__headshell" d="M6.2 80.6 L14.6 78.2 L17.2 87.6 L9.2 90 Z" />
+            <path className="tonearm__stylus" d="M11.8 89.4 L12.8 94.6 L10 93.4 Z" />
+            <circle className="tonearm__pivot" cx="26" cy="14" r="3.1" />
+          </g>
+        </svg>
+      </div>
     </div>
   );
 });
@@ -137,7 +171,7 @@ export const VoiceCard = memo(function VoiceCard({
 
       <p className="voice-card__summary">{note.summary}</p>
 
-      <TapeDeck />
+      <VinylDeck trackNumber={note.number} />
 
       <div className="voice-card__player">
         <button

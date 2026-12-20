@@ -72,6 +72,16 @@ interface DemoScheduler {
   sources: Set<AudioScheduledSourceNode>;
 }
 
+interface MediaElementGraph {
+  source: MediaElementAudioSourceNode;
+  gain: GainNode;
+  analyser: AnalyserNode;
+}
+
+/** Real-time analysis chain for a playing recording: fftSize 256, smoothing 0.78. */
+const REAL_ANALYSER_FFT_SIZE = 256;
+const REAL_ANALYSER_SMOOTHING = 0.78;
+
 const MELODY_DEGREES = [0, 7, 5, 3, 0, -1, 7, 10, 12, 10, 7, 5, 3, -1, 5, 7];
 const STEP_SECONDS = 2.4;
 
@@ -100,6 +110,11 @@ export class VoiceEngine {
   private audio: HTMLAudioElement | null = null;
   private demo: DemoScheduler | null = null;
   private demoAnalyser: AnalyserNode | null = null;
+  // One MediaElementAudioSourceNode per element, ever: createMediaElementSource
+  // throws InvalidStateError if called twice on the same HTMLAudioElement.
+  private mediaElementSources = new WeakMap<HTMLAudioElement, MediaElementAudioSourceNode>();
+  private mediaAnalyser: AnalyserNode | null = null;
+  private mediaGraph: MediaElementGraph | null = null;
   private rafId = 0;
   private lastEmittedPos = 0;
   private token = 0;
@@ -235,15 +250,103 @@ export class VoiceEngine {
   }
 
   /**
-   * Optional tap for the live waveform: returns the analyser sitting on the
-   * synthesized demo bus only. Real-file playback stays on the untouched
-   * HTMLAudioElement path (no MediaElementSource, so mobile unlock and CORS
-   * behavior never change) and callers fall back to the harmonic envelope.
+   * Live waveform tap. While a real recording plays this is the AnalyserNode
+   * fed by the MediaElementAudioSourceNode -> unity GainNode chain; while the
+   * synthesized fallback plays it is the demo bus analyser. Returns null when
+   * no analysis chain is available so callers can use a gentle fallback.
    */
+  getAnalyser(): AnalyserNode | null {
+    if (this.status !== 'playing') return null;
+    if (this.demo) {
+      const analyser = this.demoAnalyser;
+      return analyser && analyser.context.state !== 'closed' ? analyser : null;
+    }
+    const analyser = this.mediaAnalyser;
+    if (!analyser || !this.audio) return null;
+    const ctx = analyser.context;
+    return ctx.state === 'running' ? analyser : null;
+  }
+
+  /** Backwards-compatible alias for the synthesized demo analyser only. */
   getDemoAnalyser(): AnalyserNode | null {
     if (this.status !== 'playing' || !this.demo) return null;
     const analyser = this.demoAnalyser;
     return analyser && analyser.context.state !== 'closed' ? analyser : null;
+  }
+
+  /**
+   * Routes an <audio> element through analyser -> destination for the live
+   * waveform. The element keeps its default same-origin loading (no crossOrigin
+   * header is added). Every failure path leaves the element audible: either it
+   * stays unbound and plays directly, or the bound source is wired straight to
+   * the destination.
+   */
+  private attachMediaAnalyser(audio: HTMLAudioElement): AnalyserNode | null {
+    const ctx = this.ensureContext();
+    if (!ctx || ctx.state === 'closed') {
+      this.mediaAnalyser = null;
+      return null;
+    }
+    // Resume synchronously inside the Play gesture for iOS Safari / Android Chrome.
+    if (ctx.state === 'suspended') {
+      try {
+        void ctx.resume().catch(() => undefined);
+      } catch {
+        // Resume stays pending until the next gesture; playback still proceeds.
+      }
+    }
+
+    let source = this.mediaElementSources.get(audio) ?? null;
+    let gain: GainNode | null = null;
+    let analyser: AnalyserNode | null = null;
+    try {
+      if (!source) {
+        source = ctx.createMediaElementSource(audio);
+        this.mediaElementSources.set(audio, source);
+      }
+      gain = ctx.createGain();
+      gain.gain.value = 1;
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = REAL_ANALYSER_FFT_SIZE;
+      analyser.smoothingTimeConstant = REAL_ANALYSER_SMOOTHING;
+      source.connect(gain);
+      gain.connect(analyser);
+      analyser.connect(ctx.destination);
+      this.mediaGraph = { source, gain, analyser };
+      this.mediaAnalyser = analyser;
+      return analyser;
+    } catch {
+      this.mediaGraph = null;
+      this.mediaAnalyser = null;
+      if (gain) {
+        try {
+          gain.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+      }
+      if (analyser) {
+        try {
+          analyser.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+      }
+      if (source) {
+        // The element is now bound to the context; keep it audible directly.
+        try {
+          source.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+        try {
+          source.connect(ctx.destination);
+        } catch {
+          // Nothing else to wire; playback still runs on the element itself.
+        }
+      }
+      return null;
+    }
   }
 
   /* ----------------------------- playback -------------------------------- */
@@ -274,6 +377,10 @@ export class VoiceEngine {
     audio.preload = 'auto';
     audio.playbackRate = this.rate;
     this.audio = audio;
+    audio.src = entry.src;
+    // Attach before play so the first audible frame already flows through the
+    // analyser; failures here degrade gracefully to direct playback.
+    this.attachMediaAnalyser(audio);
 
     let settled = false;
     const isCurrent = () => token === this.token && this.audio === audio;
@@ -322,7 +429,6 @@ export class VoiceEngine {
     });
 
     audio.addEventListener('error', fallback);
-    audio.src = entry.src;
     this.status = 'loading';
     this.emit();
 
@@ -419,6 +525,26 @@ export class VoiceEngine {
 
   private teardownAudio(): void {
     this.token += 1;
+    const graph = this.mediaGraph;
+    this.mediaGraph = null;
+    this.mediaAnalyser = null;
+    if (graph) {
+      try {
+        graph.analyser.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+      try {
+        graph.gain.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+      try {
+        graph.source.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+    }
     const audio = this.audio;
     this.audio = null;
     if (!audio) return;

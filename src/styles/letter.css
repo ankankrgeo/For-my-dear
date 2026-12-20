@@ -2028,12 +2028,17 @@
 }
 
 /* ==========================================================================
-   Wish stage finale — analog sky-lantern launch and kept North Star keepsake
-   Compositor-only: transform, opacity and SVG stroke-dashoffset only.
+   Wish stage finale — heirloom sky-lantern launch and kept North Star keepsake
+   Compositor-only motion: transform (translate3d/scale3d/rotate), opacity only.
+   will-change is scoped to .is-launching and cleared in every idle state.
    ========================================================================== */
 
 .wish-card {
   --wish-pad: clamp(1.3rem, 3.4vw, 2.4rem);
+  /* Kept star centre: pad + header (2.4rem) + sky offset (0.15rem) + half sky (6rem). */
+  --launch-star-y: calc(var(--wish-pad) + 8.55rem);
+  /* Distance from the kept star anchor down to the heart of her wish slip. */
+  --launch-rise: 5.95rem;
   padding: 0;
   overflow: hidden;
   border-radius: 3px;
@@ -2056,23 +2061,37 @@
 .wish-card__frame {
   position: relative;
   z-index: 1;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 31rem;
   padding: var(--wish-pad);
 }
 
+/* Form and kept keepsake share one grid cell: the stage is always as tall as
+   the taller layer, so compose / launching / kept never shift the footer. */
 .wish-card__form,
 .wish-card__sealed {
   position: relative;
   z-index: 2;
+  grid-area: 1 / 1;
+  min-width: 0;
   animation: none;
 }
 
 .wish-card__sealed {
   display: flex;
   flex-direction: column;
+  align-self: stretch;
   outline: none;
+}
+
+/* Inactive layers stay in layout (height locked) but invisible and inert. */
+.wish-card.is-composing .wish-card__sealed,
+.wish-card.is-launching .wish-card__form,
+.wish-card.is-sealed .wish-card__form {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .wish-card__night {
@@ -2090,7 +2109,7 @@
     radial-gradient(120% 92% at 50% 0%, #1b1938 0%, #13112b 34%, #0b0919 68%, #07060f 100%);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 650ms var(--ease-soft);
+  transition: opacity 600ms var(--ease-soft);
 }
 
 .wish-card.is-launching .wish-card__night,
@@ -2121,7 +2140,7 @@
   transform: scale3d(0.96, 0.96, 1);
 }
 
-/* --- Launch overlay (unmounted once the star locks) ---------------------- */
+/* --- Launch overlay (unmounted the instant the sequence resolves) --------- */
 
 .wish-launch {
   position: absolute;
@@ -2132,45 +2151,49 @@
   pointer-events: none;
 }
 
-.wish-launch__ignite {
+/* Beat 1 — pre-baked candlelight blooms from the heart of her written slip. */
+.wish-launch__glow {
   position: absolute;
   left: 50%;
-  top: 56%;
-  width: 16rem;
-  height: 13rem;
+  top: calc(var(--launch-star-y) + var(--launch-rise));
+  width: min(18rem, 86%);
+  aspect-ratio: 1.25;
   border-radius: 50%;
   background: radial-gradient(
     closest-side,
-    rgba(255, 239, 198, 0.92) 0%,
-    rgba(240, 190, 108, 0.5) 36%,
-    rgba(214, 160, 80, 0.14) 66%,
+    rgba(255, 243, 210, 0.95) 0%,
+    rgba(246, 201, 124, 0.62) 34%,
+    rgba(214, 160, 80, 0.2) 64%,
     transparent 100%
   );
   opacity: 0;
-  transform: translate3d(-50%, -50%, 0) scale3d(0.35, 0.35, 1);
-  animation: wish-ignite 850ms var(--ease-out) both;
-  will-change: transform, opacity;
+  transform: translate3d(-50%, -50%, 0) scale3d(0.3, 0.3, 1);
+  animation: wish-focal-glow 1200ms var(--ease-out) both;
 }
 
-@keyframes wish-ignite {
+@keyframes wish-focal-glow {
   0% {
     opacity: 0;
-    transform: translate3d(-50%, -50%, 0) scale3d(0.35, 0.35, 1);
+    transform: translate3d(-50%, -50%, 0) scale3d(0.28, 0.28, 1);
   }
-  32% {
-    opacity: 1;
-    transform: translate3d(-50%, -50%, 0) scale3d(1.05, 1.05, 1);
+  22% {
+    opacity: 0.96;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.02, 1.02, 1);
+  }
+  46% {
+    opacity: 0.68;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.1, 1.1, 1);
   }
   100% {
     opacity: 0;
-    transform: translate3d(-50%, -50%, 0) scale3d(1.5, 1.5, 1);
+    transform: translate3d(-50%, -50%, 0) scale3d(1.3, 1.3, 1);
   }
 }
 
 .wish-launch__slip {
   position: absolute;
   left: 50%;
-  top: 48%;
+  top: calc(var(--launch-star-y) + var(--launch-rise));
   display: -webkit-box;
   width: min(74%, 19rem);
   padding: 1.1rem 1.3rem;
@@ -2188,64 +2211,29 @@
   box-shadow: 0 18px 34px -22px rgba(5, 3, 2, 0.8);
   opacity: 0;
   transform-origin: 50% 50%;
-  animation: wish-slip-fold 860ms cubic-bezier(0.4, 0, 0.2, 1) both;
-  will-change: transform, opacity;
+  animation: wish-slip-condense 780ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
-@keyframes wish-slip-fold {
+@keyframes wish-slip-condense {
   0% {
     opacity: 0;
-    transform: translate3d(-50%, -50%, 0) scale3d(0.94, 0.94, 1) rotate(-1.5deg);
+    transform: translate3d(-50%, -50%, 0) scale3d(0.94, 0.94, 1) rotate(-1.2deg);
   }
-  20% {
+  16% {
     opacity: 1;
     transform: translate3d(-50%, -50%, 0) scale3d(1, 1, 1) rotate(0deg);
   }
-  62% {
+  46% {
     opacity: 1;
-    transform: translate3d(-50%, -52%, 0) scale3d(0.92, 0.84, 1) rotate(-1.2deg);
+    transform: translate3d(-50%, -53%, 0) scale3d(0.96, 0.9, 1) rotate(-0.6deg);
   }
   100% {
     opacity: 0;
-    transform: translate3d(-50%, -62%, 0) scale3d(0.34, 0.16, 1) rotate(2deg);
+    transform: translate3d(-50%, -64%, 0) scale3d(0.42, 0.18, 1) rotate(1.4deg);
   }
 }
 
-.wish-launch__halo {
-  position: absolute;
-  left: 50%;
-  top: calc(var(--wish-pad) + 6rem);
-  width: 16rem;
-  height: 16rem;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgba(255, 240, 204, 0.5) 0%,
-    rgba(237, 210, 154, 0.24) 32%,
-    rgba(214, 176, 109, 0.08) 56%,
-    transparent 72%
-  );
-  opacity: 0;
-  transform: translate3d(-50%, -50%, 0) scale3d(0.6, 0.6, 1);
-  animation: wish-halo-bloom 820ms var(--ease-out) 2380ms both;
-  will-change: transform, opacity;
-}
-
-@keyframes wish-halo-bloom {
-  0% {
-    opacity: 0;
-    transform: translate3d(-50%, -50%, 0) scale3d(0.6, 0.6, 1);
-  }
-  32% {
-    opacity: 1;
-    transform: translate3d(-50%, -50%, 0) scale3d(1.1, 1.1, 1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(-50%, -50%, 0) scale3d(1.8, 1.8, 1);
-  }
-}
-
+/* Refined ember trail: 12 spans, translate3d + opacity only. */
 .wish-embers {
   position: absolute;
   inset: 0;
@@ -2260,41 +2248,103 @@
   height: var(--size, 3px);
   margin-left: var(--ox, 0px);
   border-radius: 50%;
-  background: radial-gradient(circle, #fff2cd 0%, #edd29a 42%, rgba(214, 176, 109, 0) 74%);
+  background: radial-gradient(circle, #fff2cd 0%, #edd29a 46%, rgba(214, 176, 109, 0) 78%);
   opacity: 0;
   transform: translate3d(0, 0, 0);
-  animation: wish-ember-rise var(--dur, 1500ms) linear var(--delay, 900ms) both;
-  will-change: transform, opacity;
+  animation: wish-ember-rise var(--dur, 1400ms) linear var(--delay, 1000ms) both;
 }
 
 @keyframes wish-ember-rise {
   0% {
     opacity: 0;
-    transform: translate3d(0, 0, 0) scale3d(0.6, 0.6, 1);
+    transform: translate3d(0, 0, 0);
   }
-  12% {
-    opacity: var(--peak, 0.7);
+  14% {
+    opacity: var(--peak, 0.64);
   }
-  70% {
-    opacity: 0.32;
+  68% {
+    opacity: calc(var(--peak, 0.64) * 0.42);
   }
   100% {
     opacity: 0;
-    transform: translate3d(var(--dx, 0px), var(--dy, -260px), 0) scale3d(0.25, 0.25, 1);
+    transform: translate3d(var(--dx, 0px), var(--dy, -260px), 0);
   }
 }
 
+/* Beats 1 + 2 — hover, then breeze-drift S-curve ascent toward the star. */
 .wish-lantern-wrap {
   position: absolute;
   left: 50%;
-  top: calc(var(--wish-pad) + 6rem);
+  top: var(--launch-star-y);
   width: 92px;
   height: 132px;
   margin-top: -66px;
   transform-origin: 50% 50%;
   opacity: 0;
-  animation: wish-lantern-rise 2050ms cubic-bezier(0.22, 0.61, 0.36, 1) 720ms both;
-  will-change: transform, opacity;
+  animation: wish-lantern-flight 2680ms linear 80ms both;
+}
+
+@keyframes wish-lantern-flight {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, var(--launch-rise), 0) scale3d(0.24, 0.24, 1) rotate(0deg);
+  }
+  8% {
+    opacity: 1;
+    transform: translate3d(-50%, calc(var(--launch-rise) - 2px), 0) scale3d(0.58, 0.58, 1) rotate(-1deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(-50%, calc(var(--launch-rise) - 9px), 0) scale3d(0.86, 0.86, 1) rotate(1.4deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate3d(-50%, calc(var(--launch-rise) - 5px), 0) scale3d(0.94, 0.93, 1) rotate(-0.8deg);
+  }
+  31% {
+    opacity: 1;
+    transform: translate3d(calc(-50% + 2px), calc(var(--launch-rise) - 22px), 0) scale3d(0.96, 0.96, 1)
+      rotate(-2.1deg);
+  }
+  39% {
+    opacity: 1;
+    transform: translate3d(calc(-50% - 7px), calc(var(--launch-rise) * 0.78), 0) scale3d(0.86, 0.86, 1)
+      rotate(1.6deg);
+  }
+  48% {
+    opacity: 1;
+    transform: translate3d(calc(-50% + 6px), calc(var(--launch-rise) * 0.62), 0) scale3d(0.77, 0.77, 1)
+      rotate(2.5deg);
+  }
+  57% {
+    opacity: 1;
+    transform: translate3d(calc(-50% + 12px), calc(var(--launch-rise) * 0.48), 0) scale3d(0.67, 0.67, 1)
+      rotate(0.6deg);
+  }
+  66% {
+    opacity: 1;
+    transform: translate3d(calc(-50% + 4px), calc(var(--launch-rise) * 0.36), 0) scale3d(0.58, 0.58, 1)
+      rotate(-2.2deg);
+  }
+  75% {
+    opacity: 1;
+    transform: translate3d(calc(-50% - 8px), calc(var(--launch-rise) * 0.24), 0) scale3d(0.5, 0.5, 1)
+      rotate(-1.2deg);
+  }
+  84% {
+    opacity: 1;
+    transform: translate3d(calc(-50% - 2px), calc(var(--launch-rise) * 0.13), 0) scale3d(0.43, 0.43, 1)
+      rotate(1.6deg);
+  }
+  92% {
+    opacity: 1;
+    transform: translate3d(calc(-50% + 2px), calc(var(--launch-rise) * 0.045), 0) scale3d(0.38, 0.38, 1)
+      rotate(-0.4deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, 0, 0) scale3d(0.34, 0.34, 1) rotate(0deg);
+  }
 }
 
 .wish-lantern {
@@ -2303,55 +2353,60 @@
   overflow: visible;
 }
 
+.wish-lantern__core {
+  transform-box: fill-box;
+  transform-origin: 50% 62%;
+  animation: wish-lantern-core 900ms ease-in-out infinite alternate;
+}
+
 .wish-lantern__rib {
   fill: none;
   stroke: var(--gold-500);
-  stroke-width: 1.3;
+  stroke-width: 1.25;
   stroke-linecap: round;
-  opacity: 0.78;
+  opacity: 0.8;
 }
 
 .wish-lantern__rim {
-  fill: rgba(15, 11, 8, 0.22);
+  fill: rgba(15, 11, 8, 0.24);
   stroke: var(--gold-400);
-  stroke-width: 1.8;
+  stroke-width: 1.7;
 }
 
 .wish-lantern__flame {
-  fill: #fff3cf;
+  animation: wish-flame-breath 720ms ease-in-out infinite alternate;
+}
+
+.wish-lantern__flame-outer {
+  fill: #f7c874;
+  opacity: 0.92;
+}
+
+.wish-lantern__flame-core {
+  fill: #fff6dc;
 }
 
 .wish-lantern__wick {
   fill: var(--wax-600);
 }
 
-@keyframes wish-lantern-rise {
-  0% {
-    opacity: 0;
-    transform: translate3d(calc(-50% + 6px), 18.5rem, 0) rotate(-2deg) scale3d(1, 1, 1);
+@keyframes wish-lantern-core {
+  from {
+    opacity: 0.72;
+    transform: scale3d(0.95, 0.95, 1);
   }
-  8% {
+  to {
     opacity: 1;
+    transform: scale3d(1.05, 1.06, 1);
   }
-  20% {
-    transform: translate3d(calc(-50% + 16px), 14.6rem, 0) rotate(3deg) scale3d(0.92, 0.92, 1);
+}
+
+@keyframes wish-flame-breath {
+  from {
+    opacity: 0.78;
   }
-  38% {
-    transform: translate3d(calc(-50% - 14px), 10.4rem, 0) rotate(-3deg) scale3d(0.82, 0.82, 1);
-  }
-  55% {
-    transform: translate3d(calc(-50% + 10px), 6.4rem, 0) rotate(2.6deg) scale3d(0.72, 0.72, 1);
-  }
-  72% {
-    transform: translate3d(calc(-50% - 8px), 2.8rem, 0) rotate(-1.8deg) scale3d(0.58, 0.58, 1);
-  }
-  88% {
+  to {
     opacity: 1;
-    transform: translate3d(calc(-50% + 3px), 0.5rem, 0) rotate(0.8deg) scale3d(0.44, 0.44, 1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(-50%, 0, 0) rotate(0deg) scale3d(0.36, 0.36, 1);
   }
 }
 
@@ -2374,13 +2429,52 @@
 
 .wish-kept__constellation path {
   fill: none;
-  stroke: color-mix(in srgb, var(--gold-400) 36%, transparent);
+  stroke: color-mix(in srgb, var(--gold-400) 28%, transparent);
   stroke-width: 1;
 }
 
 .wish-kept__constellation circle {
   fill: var(--gold-300);
-  opacity: 0.65;
+  opacity: 0.48;
+}
+
+.wish-kept__constellation circle:nth-of-type(2n) {
+  opacity: 0.34;
+}
+
+/* Beat 3 — delicate antique-gold hairline starburst. */
+.wish-kept__flare {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 11rem;
+  height: 11rem;
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0);
+  pointer-events: none;
+}
+
+.wish-kept__flare svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.wish-kept__flare-ray {
+  fill: none;
+  stroke: var(--gold-300);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+.wish-kept__flare-ray--fine {
+  stroke: var(--gold-400);
+  stroke-width: 0.8;
+  opacity: 0.8;
+}
+
+.wish-kept__flare-core {
+  fill: var(--paper-50);
 }
 
 .wish-kept__star-halo {
@@ -2430,21 +2524,21 @@
 
 .wish-card.is-launching .wish-kept__constellation {
   opacity: 0;
-  animation: wish-constellation-in 620ms ease 2420ms both;
+  animation: wish-constellation-in 520ms ease 2600ms both;
+}
+
+.wish-card.is-launching .wish-kept__flare {
+  opacity: 0;
+  animation: wish-flare-bloom 540ms cubic-bezier(0.22, 0.61, 0.36, 1) 2600ms both;
 }
 
 .wish-card.is-launching .wish-kept__star-halo {
   opacity: 0;
-  animation: wish-star-halo-in 700ms ease-out 2380ms both;
+  animation: wish-star-halo-in 560ms ease-out 2600ms both;
 }
 
 .wish-card.is-launching .wish-kept__star {
-  animation: wish-star-lock 620ms cubic-bezier(0.22, 1, 0.36, 1) 2420ms both;
-}
-
-.wish-card.is-launching .wish-kept__sky,
-.wish-card.is-launching .wish-card__sealed > * {
-  will-change: transform, opacity;
+  animation: wish-star-lock 580ms cubic-bezier(0.22, 1, 0.36, 1) 2620ms both;
 }
 
 @keyframes wish-constellation-in {
@@ -2453,6 +2547,21 @@
   }
   to {
     opacity: 1;
+  }
+}
+
+@keyframes wish-flare-bloom {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(0.28, 0.28, 1);
+  }
+  38% {
+    opacity: 0.95;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.06, 1.06, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.7, 1.7, 1);
   }
 }
 
@@ -2486,29 +2595,38 @@
   }
 }
 
+/* Masked rise: static overflow clip while launching, unclipped once kept. */
+.wish-kept__mask {
+  position: relative;
+}
+
+.wish-card.is-launching .wish-kept__mask {
+  overflow: hidden;
+}
+
 .wish-card.is-launching .wish-card__top--sealed {
-  animation: wish-kept-rise 360ms var(--ease-out) 2580ms both;
+  animation: wish-kept-rise 300ms var(--ease-out) 2860ms both;
 }
 
 .wish-card.is-launching .wish-card__sealed-prompt {
-  animation: wish-kept-rise 380ms var(--ease-out) 2620ms both;
+  animation: wish-kept-rise 300ms var(--ease-out) 2890ms both;
 }
 
-.wish-card.is-launching .wish-card__wish {
-  animation: wish-kept-rise 400ms var(--ease-out) 2660ms both;
+.wish-card.is-launching .wish-kept__mask--wish > .wish-card__wish {
+  animation: wish-kept-mask-rise 340ms cubic-bezier(0.22, 1, 0.36, 1) 2920ms both;
 }
 
 .wish-card.is-launching .wish-card__archive-stamp {
-  animation: wish-kept-rise 380ms var(--ease-out) 2720ms both;
+  animation: wish-kept-rise 300ms var(--ease-out) 2960ms both;
 }
 
 .wish-card.is-launching .wish-card__sealed-meta,
 .wish-card.is-launching .wish-card__sealed-note {
-  animation: wish-kept-rise 380ms var(--ease-out) 2760ms both;
+  animation: wish-kept-rise 300ms var(--ease-out) 2980ms both;
 }
 
-.wish-card.is-launching .wish-card__sealed-actions {
-  animation: wish-kept-rise 380ms var(--ease-out) 2800ms both;
+.wish-card.is-launching .wish-kept__mask--actions > .wish-card__sealed-actions {
+  animation: wish-kept-mask-rise 290ms cubic-bezier(0.22, 1, 0.36, 1) 3000ms both;
 }
 
 @keyframes wish-kept-rise {
@@ -2520,6 +2638,54 @@
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
+}
+
+@keyframes wish-kept-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes wish-kept-mask-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 120%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Strict will-change hygiene: active launch only, nothing in idle states. */
+@media (prefers-reduced-motion: no-preference) {
+  .wish-card.is-launching .wish-launch__glow,
+  .wish-card.is-launching .wish-launch__slip,
+  .wish-card.is-launching .wish-lantern-wrap,
+  .wish-card.is-launching .wish-ember {
+    will-change: transform, opacity;
+  }
+
+  .wish-card.is-launching .wish-kept__constellation,
+  .wish-card.is-launching .wish-kept__flare,
+  .wish-card.is-launching .wish-kept__star-halo,
+  .wish-card.is-launching .wish-kept__star,
+  .wish-card.is-launching .wish-kept__mask > *,
+  .wish-card.is-launching .wish-card__top--sealed,
+  .wish-card.is-launching .wish-card__sealed-prompt,
+  .wish-card.is-launching .wish-card__archive-stamp,
+  .wish-card.is-launching .wish-card__sealed-meta,
+  .wish-card.is-launching .wish-card__sealed-note {
+    will-change: transform, opacity;
+  }
+}
+
+.wish-card__top--sealed {
+  align-items: flex-start;
+  min-height: 2.4rem;
 }
 
 .wish-card__sealed .wish-card__stamp {
@@ -2666,6 +2832,10 @@
     display: none !important;
   }
 
+  .wish-kept__flare {
+    display: none;
+  }
+
   .wish-card__sealed {
     animation: none;
   }
@@ -2677,7 +2847,8 @@
   .wish-card.is-launching .wish-card__sealed > *,
   .wish-card.is-launching .wish-kept__constellation,
   .wish-card.is-launching .wish-kept__star-halo,
-  .wish-card.is-launching .wish-kept__star {
+  .wish-card.is-launching .wish-kept__star,
+  .wish-card.is-launching .wish-kept__mask > * {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
@@ -2691,6 +2862,10 @@
   .wish-card.is-launching .wish-kept__star-halo {
     transform: translate3d(-50%, -50%, 0) !important;
     opacity: 0.72 !important;
+  }
+
+  .wish-card.is-launching .wish-kept__mask {
+    overflow: visible;
   }
 
   .wish-kept__star-halo {
