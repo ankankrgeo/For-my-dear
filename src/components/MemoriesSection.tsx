@@ -187,7 +187,7 @@ export function MemoriesSection() {
   return (
     <section
       id="memories"
-      className="memories theme-paper"
+      className="memories"
       aria-labelledby="memories-title"
       tabIndex={-1}
       data-sound-section

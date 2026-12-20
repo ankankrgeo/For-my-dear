@@ -16,10 +16,12 @@
     border-color var(--dur-base) var(--ease-soft);
 }
 
+/* Consistently darkroom-glass across every chapter (Hero, Memories, Voice
+   Notes, Letter, Wish): no light-mode inversion ever fires on this bar. */
 .site-header.is-scrolled,
 .site-header.is-menu-open {
-  background-color: var(--ink-950);
-  border-bottom-color: var(--line-dark-soft);
+  background-color: color-mix(in srgb, var(--ink-950) 94%, var(--gold-700));
+  border-bottom-color: color-mix(in srgb, var(--gold-500) 24%, transparent);
 }
 
 .site-header.is-hidden {

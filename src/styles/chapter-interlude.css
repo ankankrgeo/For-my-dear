@@ -14,30 +14,45 @@
   pointer-events: none;
 }
 
+/* Whisper-quiet antique-gold hairline ornament centred in every dark seam. */
+.chapter-bridge::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(17rem, 42vw);
+  height: 1px;
+  transform: translate3d(-50%, -50%, 0);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--gold-400) 58%, transparent) 50%,
+    transparent 100%
+  );
+  opacity: 0.75;
+}
+
+/* All seams are now dark-to-dark tonal blends; zero legacy cream bands. */
 .chapter-bridge--memories {
   background:
-    radial-gradient(44% 90% at 50% 50%, rgba(214, 176, 109, 0.14) 0%, transparent 72%),
+    radial-gradient(46% 92% at 50% 50%, rgba(214, 176, 109, 0.12) 0%, transparent 72%),
     linear-gradient(
       180deg,
       var(--ink-950) 0%,
-      var(--ink-900) 26%,
-      color-mix(in srgb, var(--ink-800) 68%, var(--gold-700)) 46%,
-      color-mix(in srgb, var(--ink-700) 42%, var(--paper-200)) 64%,
-      var(--paper-100) 86%,
-      var(--paper-50) 100%
+      #16110d 34%,
+      #191410 64%,
+      var(--darkroom-walnut-top) 100%
     );
 }
 
 .chapter-bridge--voices {
   background:
-    radial-gradient(44% 90% at 50% 50%, rgba(214, 176, 109, 0.12) 0%, transparent 72%),
+    radial-gradient(46% 92% at 50% 50%, rgba(214, 176, 109, 0.1) 0%, transparent 72%),
     linear-gradient(
       180deg,
-      var(--paper-100) 0%,
-      var(--paper-200) 16%,
-      color-mix(in srgb, var(--gold-500) 32%, var(--paper-300)) 32%,
-      color-mix(in srgb, var(--ink-700) 58%, var(--ink-800)) 52%,
-      var(--ink-850) 76%,
+      var(--darkroom-walnut-deep) 0%,
+      color-mix(in srgb, var(--darkroom-walnut-deep) 62%, var(--ink-850)) 30%,
+      color-mix(in srgb, var(--ink-850) 70%, var(--gold-700)) 68%,
       color-mix(in srgb, var(--ink-850) 80%, var(--gold-700)) 100%
     );
 }
@@ -45,20 +60,18 @@
 .chapter-bridge--letter {
   background:
     radial-gradient(44% 96% at 50% 52%, rgba(232, 184, 108, 0.1) 0%, rgba(232, 184, 108, 0.03) 46%, transparent 74%),
-    linear-gradient(180deg, var(--ink-950) 0%, var(--ink-900) 44%, var(--ink-950) 100%);
+    linear-gradient(180deg, var(--ink-950) 0%, #14100d 46%, var(--ink-950) 100%);
 }
 
 .chapter-bridge--wish {
   background:
-    radial-gradient(44% 90% at 50% 50%, rgba(214, 176, 109, 0.16) 0%, transparent 72%),
+    radial-gradient(44% 90% at 50% 50%, rgba(214, 176, 109, 0.12) 0%, transparent 72%),
     linear-gradient(
       180deg,
       var(--ink-950) 0%,
-      var(--ink-900) 26%,
-      color-mix(in srgb, var(--ink-800) 64%, var(--gold-700)) 46%,
-      color-mix(in srgb, var(--ink-700) 40%, var(--paper-300)) 64%,
-      var(--paper-200) 84%,
-      var(--paper-50) 100%
+      #100d0e 38%,
+      #0f0d11 70%,
+      var(--darkroom-nocturne) 100%
     );
 }
 
@@ -124,7 +137,9 @@ html.chapter-scroll-lock body {
     linear-gradient(180deg, var(--ink-950) 0%, #120d0a 52%, var(--ink-900) 100%);
 }
 
-/* Luminous gold horizon skirt on the lifting darkroom sheet. */
+/* Luminous dark-champagne horizon skirt on the lifting darkroom sheet: warms
+   toward antique gold then dissolves into the walnut #memories table so no
+   pale band ever flashes while the sheet lifts away. */
 .chapter-interlude--memories .ci-sheet::after {
   content: '';
   position: absolute;
@@ -135,9 +150,9 @@ html.chapter-scroll-lock body {
   background: linear-gradient(
     180deg,
     transparent 0%,
-    rgba(214, 176, 109, 0.32) 58%,
-    rgba(237, 210, 154, 0.72) 86%,
-    rgba(251, 243, 228, 0.92) 100%
+    rgba(214, 176, 109, 0.24) 46%,
+    rgba(183, 140, 76, 0.36) 76%,
+    rgba(28, 20, 16, 0.94) 100%
   );
 }
 
@@ -177,16 +192,18 @@ html.chapter-scroll-lock body {
   will-change: transform, opacity;
 }
 
+/* Dark-champagne / deep-midnight dawn veil: lifts cleanly over the nocturnal
+   #wish room without a pale ivory wash or white flash. */
 .chapter-interlude .ci-dawn {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    rgba(251, 243, 228, 0.06) 0%,
-    rgba(242, 230, 209, 0.18) 46%,
-    rgba(237, 210, 154, 0.42) 78%,
-    rgba(251, 243, 228, 0.78) 100%
+    rgba(18, 15, 34, 0) 0%,
+    rgba(38, 32, 62, 0.26) 42%,
+    rgba(122, 86, 40, 0.36) 76%,
+    rgba(214, 176, 109, 0.44) 100%
   );
   opacity: 0;
   transform: translate3d(0, 14%, 0);
@@ -1335,6 +1352,10 @@ html.chapter-scroll-lock body {
     display: grid;
     place-items: center;
     padding: 1.6rem 1.25rem;
+  }
+
+  .chapter-bridge::after {
+    display: none;
   }
 
   .chapter-bridge__static {

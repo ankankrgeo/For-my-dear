@@ -360,7 +360,7 @@ export function WishSection() {
   const activeWishText = wish?.text ?? draft;
 
   return (
-    <section id="wish" className="wish theme-paper" aria-labelledby="wish-title" tabIndex={-1} data-sound-section>
+    <section id="wish" className="wish" aria-labelledby="wish-title" tabIndex={-1} data-sound-section>
       <span className="wish__ghost-year" aria-hidden="true">
         {content.people.year}
       </span>
@@ -383,6 +383,7 @@ export function WishSection() {
         >
           <div className="wish-card__frame">
             <span className="wish-card__night" aria-hidden="true" />
+            <span className="wish-card__paper" aria-hidden="true" />
 
             <form
               className="wish-card__form"

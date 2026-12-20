@@ -40,6 +40,17 @@
   --wax-600: #8f3522;
   --wax-700: #6d271a;
 
+  /* --- Nocturnal darkroom surfaces (Memories print table + Wish midnight table) --- */
+  --darkroom-walnut-top: #1c1410;
+  --darkroom-walnut: #211812;
+  --darkroom-walnut-mid: #1a120e;
+  --darkroom-walnut-deep: #120d0a;
+  --darkroom-nocturne: #0f0c0d;
+  --darkroom-indigo-mid: #111019;
+  --darkroom-indigo: #121224;
+  --darkroom-indigo-deep: #0c0b16;
+  --mat-cream: #f1e6d2;
+
   /* --- Engraved plate fields (decorative only) ---------------------------- */
   --plate-oxblood: #5a2a23;
   --plate-moss: #334033;

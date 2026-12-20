@@ -1307,15 +1307,37 @@
    Wish keepsake
    ========================================================================== */
 
+/* Nocturnal obsidian-espresso table gliding into midnight indigo, matching the
+   Letter room above and the velvet sky inside the wish card when it launches. */
 .wish {
   position: relative;
   z-index: 2;
   padding-block: var(--section-y) clamp(4.5rem, 8vw, 7rem);
   overflow: clip;
-  color: var(--text-on-paper);
+  color: var(--text-on-dark);
   background:
-    radial-gradient(58% 44% at 88% 8%, color-mix(in srgb, var(--gold-400) 24%, transparent) 0%, transparent 70%),
-    linear-gradient(180deg, var(--paper-50) 0%, var(--paper-200) 12%, var(--paper-200) 100%);
+    radial-gradient(48% 40% at 76% 56%, rgba(232, 184, 108, 0.13) 0%, transparent 72%),
+    radial-gradient(52% 40% at 84% 4%, rgba(214, 176, 109, 0.1) 0%, transparent 70%),
+    radial-gradient(58% 44% at 14% 84%, rgba(84, 72, 138, 0.14) 0%, transparent 74%),
+    linear-gradient(
+      180deg,
+      var(--darkroom-nocturne) 0%,
+      var(--darkroom-indigo-mid) 30%,
+      var(--darkroom-indigo) 64%,
+      var(--darkroom-indigo-deep) 100%
+    );
+}
+
+.wish::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 8%;
+  right: 8%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold-500) 50%, transparent);
+  opacity: 0.42;
+  pointer-events: none;
 }
 
 .wish__ghost-year {
@@ -1325,7 +1347,7 @@
   z-index: 0;
   /* A blind-embossed outline, not low-contrast body text: purely decorative. */
   color: transparent;
-  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--gold-700) 34%, transparent);
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--gold-400) 20%, transparent);
   font-family: var(--font-display);
   font-size: clamp(8rem, 20vw, 21rem);
   font-style: italic;
@@ -1348,17 +1370,17 @@
 }
 
 .wish__title {
-  color: var(--text-on-paper);
+  color: var(--paper-50);
 }
 
 .wish__title em {
-  color: var(--wax-600);
+  color: var(--gold-400);
 }
 
 .wish__intro {
   max-width: 41ch;
   margin-top: 1.3rem;
-  color: var(--text-on-paper-soft);
+  color: var(--text-on-dark-soft);
   font-size: clamp(1.05rem, 0.99rem + 0.28vw, 1.18rem);
   line-height: 1.68;
 }
@@ -1368,7 +1390,7 @@
   align-items: center;
   gap: 0.6rem;
   margin-top: 1.7rem;
-  color: var(--text-on-paper-faint);
+  color: var(--text-on-dark-faint);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-weight: 500;
@@ -1379,14 +1401,15 @@
 }
 
 .wish__mark svg {
-  color: var(--wax-600);
+  color: var(--wax-400);
   flex: none;
 }
 
 .wish__mark-rule {
   width: 3rem;
   height: 1px;
-  background-color: var(--paper-400);
+  background-color: var(--gold-500);
+  opacity: 0.7;
 }
 
 @media (min-width: 960px) {
@@ -1409,33 +1432,68 @@
 
 /* --- Wish card ------------------------------------------------------------ */
 
+/* Dark midnight table card; the precious ivory stationery slip is its own
+   cross-dissolving paper layer so composing, launching and kept swap with zero
+   white flash and zero layout shift. Static warm amber halo pools behind it. */
 .wish-card {
   position: relative;
   width: 100%;
   max-width: 37rem;
   margin-inline: auto;
   padding: clamp(1.3rem, 3.4vw, 2.4rem);
-  border: 1px solid color-mix(in srgb, var(--paper-400) 62%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold-500) 46%, transparent);
   border-radius: 3px;
-  background:
-    radial-gradient(120% 100% at 12% 0%, var(--paper-50) 0%, var(--paper-100) 62%, color-mix(in srgb, var(--paper-100) 86%, var(--paper-200)) 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--darkroom-indigo) 82%, var(--darkroom-nocturne)) 0%, var(--darkroom-indigo-deep) 100%);
   box-shadow:
-    var(--shadow-paper),
-    0 30px 60px -32px rgba(5, 3, 2, 0.5);
+    0 30px 64px -34px rgba(0, 0, 0, 0.96),
+    0 0 72px 4px rgba(232, 184, 108, 0.14);
 }
 
 .wish-card::before {
   content: '';
   position: absolute;
   inset: 0.55rem;
-  border: 1px solid color-mix(in srgb, var(--gold-700) 26%, transparent);
+  z-index: 3;
+  border: 1px solid color-mix(in srgb, var(--gold-700) 30%, transparent);
   pointer-events: none;
+}
+
+.wish-card__paper {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background:
+    radial-gradient(120% 100% at 12% 0%, var(--paper-50) 0%, var(--paper-100) 62%, color-mix(in srgb, var(--paper-100) 86%, var(--paper-200)) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 249, 238, 0.62),
+    inset 0 0 0 1px rgba(214, 176, 109, 0.14);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 550ms var(--ease-soft);
+}
+
+.wish-card.is-composing .wish-card__paper {
+  opacity: 1;
+  transition: none;
 }
 
 .wish-card__form,
 .wish-card__sealed {
   position: relative;
-  z-index: 1;
+  z-index: 2;
+}
+
+.wish-card__form {
+  color: var(--text-on-paper);
+}
+
+.wish-card__form :focus-visible {
+  outline-color: var(--wax-600);
+}
+
+.wish-card__sealed {
+  color: var(--text-on-dark);
 }
 
 .wish-card__top {
@@ -2826,6 +2884,14 @@
 @media (prefers-reduced-motion: reduce) {
   .wish-card__night {
     transition: opacity 350ms ease;
+  }
+
+  .wish-card__paper {
+    transition: opacity 350ms ease;
+  }
+
+  .wish-card.is-composing .wish-card__paper {
+    transition: none;
   }
 
   .wish-launch {

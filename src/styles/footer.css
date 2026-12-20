@@ -10,10 +10,11 @@
   color: var(--text-on-dark);
   background: linear-gradient(
     180deg,
-    var(--ink-950) 0%,
+    var(--darkroom-indigo-deep) 0%,
+    var(--ink-950) 34%,
     color-mix(in srgb, var(--ink-950) 93%, var(--gold-700)) 100%
   );
-  border-top: 1px solid var(--line-dark-soft);
+  border-top: 1px solid color-mix(in srgb, var(--gold-500) 24%, transparent);
 }
 
 .site-footer__inner {
