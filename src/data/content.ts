@@ -257,7 +257,7 @@ export const content: KeepsakeContent = {
   hero: {
     titleLines: ['Happy', 'New Year,'],
     titleEmphasis: 'Rinky.',
-    lede: 'A small archive of our ordinary magic: the long way home, the conversations that outlasted the chai, and every quiet evening that made 2026 feel like ours.',
+    lede: 'A small archive of our ordinary magic. Where we went way past the normal time, where when we started to hang out it seemed like time just went fast forward, where we stayed close together, where we went to random roads, without thinking where that could lead us, just to enjoy each other’s presence and where conversations and memories lasted longer than the time :)',
     cta: 'Begin with Only me and you',
     ctaHint: 'Scroll to the 2026 memories',
     dateStamp: '01 · 01 · 2027',
