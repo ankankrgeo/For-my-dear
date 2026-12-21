@@ -12,16 +12,16 @@ async function openFirstMemory(page: Page) {
 }
 
 test.describe('2026 photo memories', () => {
-  test('sixteen mixed-ratio photos keep their frames and open in a navigable lightbox', async ({ page }, testInfo) => {
+  test('nineteen mixed-ratio photos keep their frames and open in a navigable lightbox', async ({ page }, testInfo) => {
     await page.goto('/?preview=true');
     await page.locator('#memories').scrollIntoViewIfNeeded();
     await page.waitForTimeout(400);
 
-    // All 16 memories are wired with photos; authored plates remain underneath as fallback.
-    await expect(page.locator('.memory')).toHaveCount(16);
-    await expect(page.locator('.memory .artwork__photo')).toHaveCount(16);
+    // All 19 memories are wired with photos; authored plates remain underneath as fallback.
+    await expect(page.locator('.memory')).toHaveCount(19);
+    await expect(page.locator('.memory .artwork__photo')).toHaveCount(19);
     await expect(page.locator('.memory .artwork.is-plate')).toHaveCount(0);
-    await expect(page.locator('.memory .plate')).toHaveCount(16);
+    await expect(page.locator('.memory .plate')).toHaveCount(19);
 
     const ratios = await page.locator('.memory .artwork').evaluateAll((els) =>
       els.map((el) => {
@@ -33,7 +33,7 @@ test.describe('2026 photo memories', () => {
 
     await openFirstMemory(page);
     await expect(page.locator('.lightbox__counter')).toContainText('01');
-    await expect(page.locator('.lightbox__counter')).toContainText('16');
+    await expect(page.locator('.lightbox__counter')).toContainText('19');
 
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('.lightbox__title')).toHaveText(SECOND_TITLE);

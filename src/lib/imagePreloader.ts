@@ -88,7 +88,7 @@ function loadPreloadImage(url: string, priority: boolean): Promise<void> {
 }
 
 /**
- * Quietly warms the 16 memory photos after mount, non-blocking and throttled:
+ * Quietly warms the memory photos after mount, non-blocking and throttled:
  * hero/cover + first three collage photos first, then the rest in small batches.
  * Returns a cleanup that cancels pending work without disturbing finished loads.
  */

@@ -23,7 +23,7 @@ const STAY_END_MS = ENTER_DRAW_MS + POISED_HOLD_MS;
 export const CHAPTER_META: Record<ChapterId, ChapterMeta> = {
   memories: {
     kicker: 'CHAPTER I',
-    title: 'Sixteen Pieces',
+    title: 'Nineteen Pieces',
     subtitle: 'Our year, in pieces.',
     sectionId: 'memories',
     enterMs: STAY_END_MS,
