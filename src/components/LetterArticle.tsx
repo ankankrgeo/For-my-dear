@@ -18,7 +18,7 @@ export function LetterArticle({ articleRef, onTuckAway }: LetterArticleProps) {
   const toInitial = content.people.to.slice(0, 1);
 
   return (
-    <article ref={articleRef} className="letter theme-paper" tabIndex={-1} aria-labelledby="letter-salutation">
+    <article ref={articleRef} className="letter" tabIndex={-1} aria-labelledby="letter-salutation">
       <span className="letter__fold" aria-hidden="true" />
       <span className="letter__border" aria-hidden="true" />
       <span className="letter__crease letter__crease--one" aria-hidden="true" />

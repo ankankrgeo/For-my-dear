@@ -3,17 +3,28 @@
    ========================================================================== */
 
 .letter-section {
+  /* Midnight dark-roast stationery palette, scoped to #letter. */
+  --letter-desk: #0e0b0a;
+  --letter-envelope: #191311;
+  --letter-flap: #211916;
+  --letter-pocket: #140f0d;
+  --letter-sheet-top: #1e1815;
+  --letter-sheet-bottom: #241d19;
+  --letter-ink: #e8decb;
+  --letter-ink-bright: #f2ead9;
+  --letter-gold: #d4af72;
+  --letter-gold-muted: #bfa06a;
+  --letter-gold-hairline: rgba(212, 175, 114, 0.2);
+  --letter-sheet-hairline: rgba(212, 175, 114, 0.24);
+
   position: relative;
   z-index: 2;
   padding-block: var(--section-y);
   overflow: clip;
   color: var(--text-on-dark);
-  background: linear-gradient(
-    180deg,
-    var(--ink-950) 0%,
-    color-mix(in srgb, var(--ink-900) 88%, var(--gold-700)) 42%,
-    var(--ink-950) 100%
-  );
+  background:
+    radial-gradient(70% 42% at 50% 38%, rgba(232, 184, 108, 0.06) 0%, transparent 72%),
+    linear-gradient(180deg, var(--letter-desk) 0%, #110d0b 48%, var(--letter-desk) 100%);
 }
 
 .letter-section::before {
@@ -41,7 +52,7 @@
 }
 
 .letter-section__title {
-  color: var(--paper-50);
+  color: var(--letter-ink-bright);
 }
 
 .letter-section__title em {
@@ -194,8 +205,8 @@
   border-radius: 50%;
   background: radial-gradient(
     50% 50% at 50% 50%,
-    rgba(5, 3, 2, 0.62) 0%,
-    rgba(5, 3, 2, 0.28) 45%,
+    rgba(5, 3, 2, 0.72) 0%,
+    rgba(5, 3, 2, 0.34) 45%,
     transparent 72%
   );
   pointer-events: none;
@@ -206,16 +217,13 @@
   inset: 0;
   z-index: 0;
   display: block;
-  border: 1px solid color-mix(in srgb, var(--paper-300) 88%, var(--gold-700));
+  border: 1px solid var(--letter-gold-hairline);
   border-radius: 4px;
-  background:
-    linear-gradient(135deg, rgba(255, 248, 236, 0.32) 0 1px, transparent 1px),
-    color-mix(in srgb, var(--paper-200) 86%, var(--paper-300));
+  background: var(--letter-pocket);
   box-shadow:
-    inset 0 0 0 1px rgba(251, 243, 228, 0.32),
-    inset 0 0 0 5px color-mix(in srgb, var(--paper-200) 70%, transparent),
-    inset 0 0 0 6px color-mix(in srgb, var(--gold-700) 26%, transparent),
-    0 18px 28px -22px rgba(5, 3, 2, 0.75);
+    inset 0 0 0 1px rgba(232, 222, 203, 0.025),
+    inset 0 12px 24px -12px rgba(5, 3, 2, 0.72),
+    0 18px 28px -22px rgba(5, 3, 2, 0.85);
 }
 
 /* Real archival letter preview tucked in the pocket: authentic kicker + gold crest */
@@ -231,12 +239,12 @@
   gap: clamp(0.22rem, 0.8vw, 0.45rem);
   height: 84%;
   padding: 6% 5% 0;
+  border: 1px solid var(--letter-sheet-hairline);
   border-radius: 2px 2px 0 0;
-  background:
-    radial-gradient(120% 80% at 20% 0%, var(--paper-50) 0%, var(--paper-100) 58%, color-mix(in srgb, var(--paper-100) 82%, var(--paper-200)) 100%);
+  background: linear-gradient(180deg, var(--letter-sheet-top) 0%, var(--letter-sheet-bottom) 100%);
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--gold-700) 28%, transparent),
-    0 -8px 18px -12px rgba(5, 3, 2, 0.5);
+    inset 0 1px 0 rgba(232, 222, 203, 0.05),
+    0 -10px 20px -14px rgba(5, 3, 2, 0.75);
   text-align: center;
   transform: translate3d(0, 12%, 0);
   transition: transform 540ms cubic-bezier(0.22, 1, 0.36, 1) 560ms;
@@ -244,7 +252,7 @@
 
 .envelope__preview-kicker {
   display: block;
-  color: var(--text-on-paper-soft);
+  color: var(--letter-gold-muted);
   font-family: var(--font-mono);
   font-size: clamp(0.4rem, 1.55vw, 0.58rem);
   font-weight: 500;
@@ -255,7 +263,7 @@
 
 .envelope__preview-crest {
   display: block;
-  color: var(--gold-700);
+  color: var(--letter-gold);
   font-family: var(--font-display);
   font-size: clamp(1rem, 3.6vw, 1.45rem);
   font-style: italic;
@@ -267,7 +275,7 @@
   display: block;
   width: 44%;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--gold-500), transparent);
+  background: linear-gradient(90deg, transparent, var(--letter-gold), transparent);
 }
 
 .envelope-scene.is-opening .envelope__preview {
@@ -279,18 +287,13 @@
   inset: 0;
   z-index: 2;
   display: block;
+  border: 1px solid var(--letter-gold-hairline);
   border-radius: 4px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--paper-200) 82%, var(--paper-50)) 0%,
-    var(--paper-200) 52%,
-    color-mix(in srgb, var(--paper-300) 54%, var(--paper-200)) 100%
-  );
+  background: linear-gradient(180deg, #1f1815 0%, var(--letter-envelope) 54%, #15100e 100%);
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--paper-300) 90%, var(--gold-700)),
-    inset 0 1px 0 rgba(255, 248, 236, 0.5),
-    inset 0 0 0 6px color-mix(in srgb, var(--paper-100) 42%, transparent),
-    inset 0 0 0 7px color-mix(in srgb, var(--gold-700) 22%, transparent);
+    inset 0 1px 0 rgba(232, 222, 203, 0.06),
+    inset 0 0 0 5px rgba(10, 7, 6, 0.26),
+    inset 0 0 0 6px rgba(212, 175, 114, 0.09);
 }
 
 .envelope__lines {
@@ -308,9 +311,9 @@
 
 .envelope__lines path {
   fill: none;
-  stroke: var(--gold-700);
+  stroke: var(--letter-gold);
   stroke-width: 1;
-  opacity: 0.55;
+  opacity: 0.38;
   vector-effect: non-scaling-stroke;
 }
 
@@ -340,25 +343,21 @@
 }
 
 .envelope__flap-face--outer {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--paper-200) 84%, var(--paper-50)) 0%,
-    color-mix(in srgb, var(--paper-300) 46%, var(--paper-200)) 100%
-  );
+  background: linear-gradient(180deg, #261d19 0%, var(--letter-flap) 58%, #1b1412 100%);
 }
 
 .envelope__flap-face--outer::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, transparent 62%, rgba(40, 24, 12, 0.14) 100%);
+  background: linear-gradient(180deg, transparent 62%, rgba(5, 3, 2, 0.24) 100%);
 }
 
 .envelope__flap-face--inner {
   background:
-    radial-gradient(90% 85% at 50% 8%, rgba(251, 243, 228, 0.92) 0%, transparent 62%),
-    repeating-linear-gradient(135deg, rgba(122, 87, 38, 0.16) 0 1px, transparent 1px 10px),
-    linear-gradient(180deg, var(--paper-100) 0%, color-mix(in srgb, var(--paper-200) 72%, var(--gold-500)) 100%);
+    radial-gradient(90% 85% at 50% 8%, rgba(232, 184, 108, 0.1) 0%, transparent 62%),
+    repeating-linear-gradient(135deg, rgba(212, 175, 114, 0.1) 0 1px, transparent 1px 10px),
+    linear-gradient(180deg, #1b1512 0%, var(--letter-pocket) 100%);
   transform: rotateY(180deg);
 }
 
@@ -378,7 +377,7 @@
   top: 69.5%;
   z-index: 3;
   display: block;
-  color: var(--text-on-paper);
+  color: var(--letter-ink);
   font-family: var(--font-hand);
   font-size: clamp(1.65rem, 1.2rem + 2vw, 2.3rem);
   font-weight: 400;
@@ -394,7 +393,7 @@
   top: 85%;
   z-index: 3;
   display: block;
-  color: var(--text-on-paper-soft);
+  color: var(--letter-gold-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-weight: 500;
@@ -477,23 +476,22 @@
   place-items: center;
   overflow: hidden;
   border-radius: 46% 54% 52% 48% / 51% 48% 52% 49%;
-  background: radial-gradient(
-    circle at 34% 28%,
-    var(--wax-500) 0%,
-    var(--wax-600) 46%,
-    var(--wax-700) 100%
-  );
-  color: var(--paper-50);
+  background:
+    radial-gradient(circle at 34% 26%, #d06a4c 0%, #a83f28 46%, #6d271a 100%);
+  color: var(--gold-300);
+  text-shadow: 0 1px 1px rgba(40, 8, 4, 0.6);
   box-shadow:
-    inset 0 2px 4px rgba(255, 226, 208, 0.28),
-    inset 0 -5px 8px rgba(40, 10, 5, 0.42),
-    0 9px 16px -7px rgba(5, 3, 2, 0.72);
+    inset 0 2px 4px rgba(255, 224, 198, 0.42),
+    inset 0 -5px 8px rgba(36, 9, 4, 0.58),
+    0 0 0 1px rgba(212, 175, 114, 0.24),
+    0 9px 16px -7px rgba(5, 3, 2, 0.9),
+    0 0 22px rgba(220, 110, 82, 0.16);
 }
 
 .envelope__seal-ring {
   position: absolute;
   inset: 16%;
-  border: 1px solid rgba(251, 243, 228, 0.42);
+  border: 1px solid rgba(237, 210, 154, 0.52);
   border-radius: 50%;
 }
 
@@ -672,22 +670,23 @@
   gap: 0.55rem;
   min-height: 48px;
   padding: 0.8rem 1.45rem;
-  border: 1px solid var(--wax-600);
+  border: 1px solid rgba(212, 175, 114, 0.42);
   border-radius: var(--radius-pill);
-  background-color: var(--wax-500);
-  color: var(--paper-50);
+  background-color: rgba(20, 15, 13, 0.88);
+  color: var(--letter-gold);
   font-family: var(--font-sans);
   font-size: 0.9375rem;
   font-weight: 650;
   line-height: 1.2;
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 225, 0.18),
-    0 12px 26px -16px rgba(5, 3, 2, 0.9);
+    inset 0 1px 0 rgba(232, 222, 203, 0.06),
+    0 12px 26px -16px rgba(0, 0, 0, 0.92);
   transition:
     opacity 220ms ease,
     transform var(--dur-fast) var(--ease-soft),
     background-color var(--dur-fast) var(--ease-soft),
-    border-color var(--dur-fast) var(--ease-soft);
+    border-color var(--dur-fast) var(--ease-soft),
+    color var(--dur-fast) var(--ease-soft);
 }
 
 .envelope-trigger__cta svg {
@@ -697,7 +696,7 @@
 .envelope-scene__hint {
   position: relative;
   z-index: 1;
-  color: var(--text-on-dark-faint);
+  color: var(--letter-gold-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-weight: 500;
@@ -713,8 +712,9 @@
   }
 
   .envelope-trigger:hover .envelope-trigger__cta {
-    background-color: var(--wax-600);
-    border-color: var(--wax-700);
+    background-color: var(--letter-flap);
+    border-color: var(--letter-gold);
+    color: var(--letter-ink-bright);
   }
 
   .envelope-trigger:hover .envelope__seal {
@@ -745,7 +745,7 @@
 }
 
 .envelope-scene.is-opening .envelope-trigger__cta {
-  background-color: var(--wax-600);
+  background-color: var(--letter-flap);
 }
 
 @keyframes reseal-arrive {
@@ -938,13 +938,15 @@
   max-width: 49rem;
   margin-inline: auto;
   padding: clamp(2.15rem, 5.4vw, 4.5rem) clamp(1.35rem, 5.2vw, 4.25rem) clamp(1.35rem, 3.2vw, 2.4rem);
+  border: 1px solid var(--letter-sheet-hairline);
   border-radius: var(--radius-paper);
-  color: var(--text-on-paper);
-  background:
-    radial-gradient(96% 64% at 18% 0%, var(--paper-50) 0%, var(--paper-100) 58%, color-mix(in srgb, var(--paper-100) 86%, var(--paper-200)) 100%);
+  color: var(--letter-ink);
+  background: linear-gradient(180deg, var(--letter-sheet-top) 0%, var(--letter-sheet-bottom) 100%);
   box-shadow:
-    0 38px 84px -36px rgba(5, 3, 2, 0.88),
-    0 1px 0 rgba(255, 246, 229, 0.65) inset;
+    inset 0 1px 0 rgba(232, 222, 203, 0.06),
+    inset 0 0 0 1px rgba(212, 175, 114, 0.05),
+    0 38px 84px -36px rgba(5, 3, 2, 0.94),
+    0 12px 28px -18px rgba(5, 3, 2, 0.78);
   scroll-margin-top: calc(var(--header-h) + 1.25rem);
   transform-origin: top center;
 }
@@ -959,16 +961,16 @@
   right: 0;
   width: clamp(1.9rem, 4.4vw, 2.9rem);
   aspect-ratio: 1;
-  background: linear-gradient(225deg, color-mix(in srgb, var(--paper-200) 84%, var(--paper-300)) 0%, var(--paper-200) 100%);
+  background: linear-gradient(225deg, #2b221d 0%, #1b1512 100%);
   clip-path: polygon(0 0, 100% 0, 100% 100%);
-  box-shadow: -3px 3px 6px -3px rgba(5, 3, 2, 0.22);
+  box-shadow: -3px 3px 6px -3px rgba(5, 3, 2, 0.55);
   pointer-events: none;
 }
 
 .letter__border {
   position: absolute;
   inset: clamp(0.6rem, 1.7vw, 1.1rem);
-  border: 1px solid color-mix(in srgb, var(--gold-700) 34%, transparent);
+  border: 1px solid rgba(212, 175, 114, 0.14);
   pointer-events: none;
 }
 
@@ -982,10 +984,10 @@
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(36, 27, 20, 0.08) 30%,
-    rgba(36, 27, 20, 0.18) 49%,
-    rgba(251, 243, 228, 0.42) 51%,
-    rgba(251, 243, 228, 0.12) 68%,
+    rgba(5, 3, 2, 0.24) 28%,
+    rgba(5, 3, 2, 0.58) 48.5%,
+    rgba(232, 222, 203, 0.08) 51.5%,
+    rgba(232, 222, 203, 0.025) 64%,
     transparent 100%
   );
   opacity: 0;
@@ -1011,7 +1013,7 @@
 }
 
 .letter__stamp {
-  color: var(--text-on-paper-soft);
+  color: var(--letter-gold-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-weight: 500;
@@ -1022,7 +1024,7 @@
 }
 
 .letter__mono {
-  color: var(--wax-600);
+  color: var(--letter-gold);
   font-family: var(--font-display);
   font-size: 1.15rem;
   font-style: italic;
@@ -1031,7 +1033,7 @@
 }
 
 .letter__mono span {
-  color: var(--gold-700);
+  color: var(--letter-gold-muted);
   font-style: normal;
 }
 
@@ -1039,13 +1041,13 @@
   display: block;
   height: 1px;
   margin-top: 1rem;
-  background: linear-gradient(90deg, var(--gold-700), transparent);
-  opacity: 0.55;
+  background: linear-gradient(90deg, rgba(212, 175, 114, 0.8), rgba(212, 175, 114, 0.14) 56%, transparent);
+  opacity: 0.7;
 }
 
 .letter__salutation {
   margin-top: clamp(1.55rem, 3.4vw, 2.4rem);
-  color: var(--text-on-paper);
+  color: var(--letter-ink-bright);
   font-family: var(--font-display);
   font-size: clamp(1.85rem, 1.4rem + 1.6vw, 2.65rem);
   font-style: italic;
@@ -1068,10 +1070,10 @@
 .letter__body {
   max-width: 62ch;
   margin-top: clamp(1.35rem, 2.6vw, 1.95rem);
-  color: var(--text-on-paper);
+  color: var(--letter-ink);
   font-family: var(--font-serif);
   font-size: var(--text-letter);
-  line-height: 1.9;
+  line-height: 1.82;
 }
 
 .letter__para + .letter__para {
@@ -1081,7 +1083,7 @@
 .letter__para--first::first-letter {
   float: left;
   padding: 0.07em 0.1em 0 0;
-  color: var(--wax-600);
+  color: var(--letter-gold);
   font-family: var(--font-display);
   font-size: 4.1em;
   font-style: italic;
@@ -1094,7 +1096,7 @@
 }
 
 .letter__closing {
-  color: var(--text-on-paper-soft);
+  color: var(--letter-ink-bright);
   font-family: var(--font-serif);
   font-size: 1.125rem;
   font-style: italic;
@@ -1103,7 +1105,7 @@
 
 .letter__signature {
   margin-top: 0.1rem;
-  color: var(--wax-600);
+  color: var(--letter-gold);
   font-family: var(--font-hand);
   font-size: clamp(2.6rem, 2.2rem + 1.5vw, 3.5rem);
   font-weight: 400;
@@ -1117,12 +1119,17 @@
   max-width: 62ch;
   margin-top: clamp(1.55rem, 3vw, 2.15rem);
   padding-top: 1.2rem;
-  border-top: 1px solid color-mix(in srgb, var(--text-on-paper) 22%, transparent);
-  color: var(--text-on-paper-soft);
+  border-top: 1px solid rgba(212, 175, 114, 0.22);
+  color: var(--letter-gold-muted);
   font-family: var(--font-serif);
   font-size: 1.03rem;
   font-style: italic;
   line-height: 1.75;
+}
+
+.letter__postscript::first-letter {
+  color: var(--letter-gold);
+  font-weight: 600;
 }
 
 .letter__foot {
@@ -1138,7 +1145,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  color: var(--text-on-paper-faint);
+  color: var(--letter-gold-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-weight: 500;
@@ -1149,7 +1156,7 @@
 }
 
 .letter__foot-mark svg {
-  color: var(--gold-700);
+  color: var(--letter-gold);
 }
 
 .letter__tuck {
@@ -1158,9 +1165,11 @@
   justify-content: center;
   min-height: 44px;
   padding: 0.55rem 1rem;
-  border: 1px solid var(--paper-400);
+  border: 1px solid rgba(212, 175, 114, 0.4);
   border-radius: var(--radius-pill);
-  color: var(--text-on-paper-soft);
+  background-color: rgba(14, 10, 9, 0.76);
+  color: var(--letter-gold);
+  box-shadow: inset 0 1px 0 rgba(232, 222, 203, 0.05);
   font-family: var(--font-sans);
   font-size: 0.8125rem;
   font-weight: 600;
@@ -1175,9 +1184,9 @@
 
 @media (hover: hover) and (pointer: fine) {
   .letter__tuck:hover {
-    background-color: var(--paper-200);
-    border-color: var(--gold-500);
-    color: var(--text-on-paper);
+    background-color: var(--letter-flap);
+    border-color: var(--letter-gold);
+    color: var(--letter-ink-bright);
   }
 }
 
