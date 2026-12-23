@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { haptic, soundEngine } from './audio/soundEngine';
 import { AtmosphereCanvas } from './components/AtmosphereCanvas';
 import { ChapterInterlude } from './components/ChapterInterlude';
@@ -7,23 +7,21 @@ import { Footer } from './components/Footer';
 import { MidnightReveal } from './components/MidnightReveal';
 import { SiteHeader } from './components/SiteHeader';
 import { SiteIntro, type SiteIntroPhase } from './components/SiteIntro';
-import { ThresholdView } from './components/ThresholdView';
 import { TouchEffects } from './components/TouchEffects';
 import { content } from './data/content';
-import { useCountdown } from './hooks/useCountdown';
-import { useReducedMotion } from './hooks/useReducedMotion';
 import { useSoundscape } from './hooks/useSoundEngine';
 import { preloadMemoryImages } from './lib/imagePreloader';
-import { readMidnightSeen, writeMidnightSeen } from './lib/storage';
-import { NEW_YEAR_TARGET } from './lib/time';
-
-type ForcedMode = 'locked' | 'unlocked' | null;
+import {
+  NEW_YEAR_TARGET_MS,
+  getTrustedNow,
+  hasServerTimeAnchor,
+  subscribeServerTime,
+  syncServerTime,
+} from './utils/serverTime';
 
 interface BootState {
   preview: boolean;
-  past: boolean;
-  /** Plain-URL arrival after midnight with no seen flag yet. */
-  unseenAfterMidnight: boolean;
+  bypassIntro: boolean;
 }
 
 function readPreviewParam(): boolean {
@@ -47,20 +45,10 @@ function syncPreviewParam(on: boolean): void {
   }
 }
 
-function readBootState(): BootState {
-  const preview = readPreviewParam();
-  const past = Date.now() >= NEW_YEAR_TARGET;
-  return {
-    preview,
-    past,
-    unseenAfterMidnight: !preview && past && !readMidnightSeen(),
-  };
-}
-
-/** `?intro=false`, `?intro=0`, `?no-intro=1`, `?no-intro=true` bypass the opening. */
+/** `?intro=false`, `?intro=0`, `?no-intro=1`, `?no-intro=true` bypass the opening after midnight. */
 function readIntroBypassParam(): boolean {
   try {
-    if (typeof window === 'undefined') return true;
+    if (typeof window === 'undefined') return false;
     const params = new URLSearchParams(window.location.search);
     const intro = params.get('intro');
     const noIntro = params.get('no-intro');
@@ -70,153 +58,114 @@ function readIntroBypassParam(): boolean {
   }
 }
 
-function isBackForwardNavigation(): boolean {
-  try {
-    if (typeof performance === 'undefined') return false;
-    const entries =
-      typeof performance.getEntriesByType === 'function'
-        ? performance.getEntriesByType('navigation')
-        : [];
-    const nav = entries[0] as PerformanceNavigationTiming | undefined;
-    if (nav && nav.type === 'back_forward') return true;
-    const legacy = (performance as Performance & { navigation?: { type?: number } }).navigation;
-    return legacy?.type === 2;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Opening rules: plays on fresh plain/?preview=true loads, suppresses itself
- * whenever the post-midnight MidnightReveal is about to auto-run, and steps
- * aside for mid-page reload restores, back/forward navigation, or query bypass.
- */
-function shouldPlaySiteIntro(suppressForMidnightReveal: boolean): boolean {
-  if (typeof window === 'undefined') return false;
-  if (suppressForMidnightReveal) return false;
-  if (readIntroBypassParam()) return false;
-  if (isBackForwardNavigation()) return false;
-  try {
-    if (window.scrollY > 120) return false;
-  } catch {
-    return false;
-  }
-  return true;
+function readBootState(): BootState {
+  return {
+    preview: readPreviewParam(),
+    bypassIntro: readIntroBypassParam(),
+  };
 }
 
 export default function App() {
   const [boot] = useState<BootState>(readBootState);
-  // forced === null follows the local clock; preview links/toggles override it.
-  const [forced, setForced] = useState<ForcedMode>(() => (boot.preview ? 'unlocked' : null));
-  const [arrived, setArrived] = useState<boolean>(() => boot.past);
-  const countdown = useCountdown(NEW_YEAR_TARGET, !arrived, () => setArrived(true));
+  const [previewMode, setPreviewMode] = useState<boolean>(boot.preview);
+  const [skipIntro, setSkipIntro] = useState<boolean>(boot.bypassIntro);
 
-  const timeReached = arrived || countdown.past;
-  const unlocked = forced === 'unlocked' || (forced === null && timeReached);
+  /*
+   * Trusted clock. `/api/time` runs on module load; this component subscribes
+   * to anchor updates, waits for the first sync attempt to settle (so a device
+   * clock set ahead cannot open the folio before the server answers), and
+   * falls back to Date.now() when the endpoint is unavailable.
+   */
+  const [trustedNow, setTrustedNow] = useState<number>(() => getTrustedNow());
+  const [clockSettled, setClockSettled] = useState<boolean>(
+    () => hasServerTimeAnchor() || typeof fetch !== 'function',
+  );
 
-  const [reveal, setReveal] = useState<boolean>(() => boot.unseenAfterMidnight);
-  const [heroEntering, setHeroEntering] = useState(false);
-  // Holds the sealed view behind the opaque velvet veil so Opened can swap
-  // silently behind closed curtains, then lift as the panels part.
-  const [revealSealed, setRevealSealed] = useState<boolean>(() => boot.unseenAfterMidnight);
-  const revealCrashGuard = useRef<number | null>(null);
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = subscribeServerTime(() => {
+      if (active) setTrustedNow(getTrustedNow());
+    });
+    const settle = () => {
+      if (!active) return;
+      setTrustedNow(getTrustedNow());
+      setClockSettled(true);
+    };
+    syncServerTime().then(settle, settle);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
 
-  // Opening overture: superseded by the post-midnight reveal, bypassed on
-  // mid-page/back-forward loads, and never replayed by the Sealed/Opened pill.
-  const reducedMotion = useReducedMotion();
+  const clockTrusted = clockSettled || hasServerTimeAnchor();
+  const isMidnightReached = previewMode || (clockTrusted && trustedNow >= NEW_YEAR_TARGET_MS);
+
+  // Lightweight aligned 1-second tick while the folio is still locked. Once
+  // `isMidnightReached` flips, the effect cleans up and the interval stops.
+  useEffect(() => {
+    if (isMidnightReached) return;
+    let cancelled = false;
+    let timer = 0;
+    const tick = () => {
+      if (cancelled) return;
+      const now = getTrustedNow();
+      setTrustedNow(now);
+      // Keep ticking even when the local clock claims midnight while the
+      // server anchor is still pending; the anchor will correct it.
+      const delay =
+        now >= NEW_YEAR_TARGET_MS ? 1000 : Math.max(50, 1000 - (now % 1000) + 10);
+      timer = window.setTimeout(tick, delay);
+    };
+    timer = window.setTimeout(tick, 40);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isMidnightReached]);
+
+  const remainingMs = Math.max(0, NEW_YEAR_TARGET_MS - trustedNow);
+
+  /*
+   * Seal state. `sealBroken` flips on the unlocking tap; `introPhase` then
+   * walks active → revealing (cover lift) → done (overlay gone). Everything
+   * behind the seal stays unmounted until both midnight has arrived and the
+   * seal is broken.
+   */
+  const [sealBroken, setSealBroken] = useState(false);
   const [introPhase, setIntroPhase] = useState<SiteIntroPhase>(() =>
-    shouldPlaySiteIntro(boot.unseenAfterMidnight) ? 'active' : 'done',
+    boot.preview && boot.bypassIntro ? 'done' : 'active',
   );
   const [introSkipping, setIntroSkipping] = useState(false);
+  const [introKey, setIntroKey] = useState(0);
+
+  const bypassActive = isMidnightReached && skipIntro;
+  useEffect(() => {
+    if (!bypassActive) return;
+    setSealBroken(true);
+    setIntroPhase('done');
+  }, [bypassActive]);
+
   const introActive = introPhase !== 'done';
-  const introAttrPhase: SiteIntroPhase = reducedMotion ? 'done' : introPhase;
+  const showIntro = introActive && !bypassActive;
+  const isUnlocked = isMidnightReached && (sealBroken || bypassActive);
 
-  const keepSealed = reveal && revealSealed;
-  const keepUnlocked = unlocked && !keepSealed;
+  const [reveal, setReveal] = useState(false);
+  const [heroEntering, setHeroEntering] = useState(false);
+  const revealCrashGuard = useRef<number | null>(null);
 
-  useSoundscape(keepUnlocked);
-
-  // Quietly warm the memory photos after first paint; never blocks render.
-  useEffect(() => {
-    const cancelPreload = preloadMemoryImages(content.memories.items);
-    return cancelPreload;
-  }, []);
-
-  // Persist the seen flag as soon as the first post-midnight reveal arms, so a
-  // refresh mid-ceremony opens straight into the keepsake.
-  useEffect(() => {
-    if (boot.unseenAfterMidnight) writeMidnightSeen();
-  }, [boot.unseenAfterMidnight]);
-
-  const wasTimeReached = useRef(timeReached);
-
-  const armReveal = useCallback(() => {
-    setRevealSealed(true);
-    setHeroEntering(false);
-    window.scrollTo(0, 0);
-    setReveal(true);
-  }, []);
-
-  const clearRevealArm = useCallback(() => {
-    setRevealSealed(false);
-    setReveal(false);
-    setHeroEntering(false);
-  }, []);
-
-  // Live midnight crossing: arm the reveal in the same frame as the state flip.
-  useLayoutEffect(() => {
-    const was = wasTimeReached.current;
-    wasTimeReached.current = timeReached;
-    if (was || !timeReached || forced !== null) return;
-    writeMidnightSeen();
-    haptic([10, 28, 12]);
-    armReveal();
-  }, [timeReached, forced, armReveal]);
+  // Only the unlocked keepsake gets the soundscape; the hook's gesture unlock
+  // is gated by this flag, so BGM cannot start while the seal is locked.
+  useSoundscape(isUnlocked);
 
   const featuredMemory = content.memories.items[0];
 
-  const handleTogglePreview = useCallback(() => {
-    if (unlocked) {
-      // Opened → Sealed stays instant and clean.
-      soundEngine.play('close');
-      haptic(6);
-      clearRevealArm();
-      setForced('locked');
-      syncPreviewParam(false);
-      window.scrollTo(0, 0);
-      return;
-    }
-
-    // Sealed → Opened always plays the full ceremony so it can be inspected on demand.
-    soundEngine.play('open');
-    haptic(6);
-    setForced('unlocked');
-    syncPreviewParam(true);
-    armReveal();
-  }, [unlocked, armReveal, clearRevealArm]);
-
-  const handleOpenNow = useCallback(() => {
-    haptic([10, 28, 12]);
-    writeMidnightSeen();
-    setForced(null);
-    syncPreviewParam(false);
-    armReveal();
-  }, [armReveal]);
-
-  // Act I, 350 ms: the veil is opaque; reveal Opened behind it.
-  const handleRevealSeal = useCallback(() => setRevealSealed(false), []);
-  // Act III: hero arrives with the light as the velvet parts.
-  const handleRevealLift = useCallback(() => {
-    setRevealSealed(false);
-    setHeroEntering(true);
-  }, []);
-  const handleRevealDone = useCallback(() => {
-    clearRevealArm();
-    if (revealCrashGuard.current !== null) {
-      window.clearTimeout(revealCrashGuard.current);
-      revealCrashGuard.current = null;
-    }
-  }, [clearRevealArm]);
+  // Quietly warm the memory photos once the seal is open; never blocks render.
+  useEffect(() => {
+    if (!isUnlocked) return;
+    const cancelPreload = preloadMemoryImages(content.memories.items);
+    return cancelPreload;
+  }, [isUnlocked]);
 
   const handleIntroReveal = useCallback((quick = false) => {
     setIntroSkipping(quick);
@@ -226,44 +175,31 @@ export default function App() {
   const handleIntroDone = useCallback(() => {
     setIntroPhase('done');
     setIntroSkipping(false);
+    // At real midnight the full "Unsealing of 2027" follows the wax-break
+    // sweep. `?preview=true` opens straight into the keepsake, as before.
+    if (!previewMode && isMidnightReached) {
+      setReveal(true);
+    }
+  }, [previewMode, isMidnightReached]);
+
+  const handleRevealLift = useCallback(() => {
+    setHeroEntering(true);
   }, []);
 
-  // A live midnight crossing mid-opening yields immediately to MidnightReveal.
-  useLayoutEffect(() => {
-    if (reveal && introPhase !== 'done') {
-      setIntroPhase('done');
-      setIntroSkipping(false);
+  const handleRevealDone = useCallback(() => {
+    setReveal(false);
+    if (revealCrashGuard.current !== null) {
+      window.clearTimeout(revealCrashGuard.current);
+      revealCrashGuard.current = null;
     }
-  }, [reveal, introPhase]);
+  }, []);
 
-  // Mid-page scroll restoration guard while the opening veil is still active.
-  useLayoutEffect(() => {
-    if (introPhase !== 'active' || typeof window === 'undefined') return;
-    if (window.scrollY > 120) {
-      setIntroPhase('done');
-      setIntroSkipping(false);
-    }
-  }, [introPhase]);
-
-  useEffect(() => {
-    if (introPhase !== 'active' || typeof window === 'undefined') return;
-    const onScroll = () => {
-      if (window.scrollY > 120) {
-        setIntroPhase('done');
-        setIntroSkipping(false);
-      }
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, [introPhase]);
-
-  // Safety net: if the reveal overlay ever throws out of the error boundary,
-  // the hero must still surface instead of staying hidden behind the veil state.
+  // Safety net: if the reveal overlay never finishes, still release the veil.
   useEffect(() => {
     if (!reveal) return;
     revealCrashGuard.current = window.setTimeout(() => {
       revealCrashGuard.current = null;
-      setRevealSealed(false);
+      setReveal(false);
     }, 5600);
     return () => {
       if (revealCrashGuard.current !== null) {
@@ -273,53 +209,63 @@ export default function App() {
     };
   }, [reveal]);
 
-  const remainingMs = arrived ? 0 : countdown.remainingMs;
+  const handleTogglePreview = useCallback(() => {
+    // Header toggle from the opened keepsake returns to the sealed folio:
+    // after midnight the seal is armed and ready to be broken again; before
+    // midnight (preview link) the countdown lock returns.
+    soundEngine.play('close');
+    haptic(6);
+    setReveal(false);
+    setHeroEntering(false);
+    setSealBroken(false);
+    setPreviewMode(false);
+    setSkipIntro(false);
+    syncPreviewParam(false);
+    setIntroKey((key) => key + 1);
+    setIntroSkipping(false);
+    setIntroPhase('active');
+    window.scrollTo(0, 0);
+  }, []);
 
   return (
     <div
       className={`app${introSkipping ? ' intro-skipping' : ''}`}
       id="top"
-      data-intro-phase={introAttrPhase}
+      data-intro-phase={introPhase}
       data-reveal-active={reveal ? 'true' : undefined}
     >
-      <AtmosphereCanvas />
+      {isUnlocked ? <AtmosphereCanvas /> : null}
 
-      <div id="site-shell" className="site-shell" inert={reveal || introActive ? true : undefined}>
-        <a className="skip-link" href="#main-content">
-          {content.ui.skipToContent}
-        </a>
+      {isUnlocked ? (
+        <div id="site-shell" className="site-shell" inert={reveal || introActive ? true : undefined}>
+          <a className="skip-link" href="#main-content">
+            {content.ui.skipToContent}
+          </a>
 
-        <SiteHeader unlocked={keepUnlocked} onTogglePreview={handleTogglePreview} />
+          <SiteHeader unlocked onTogglePreview={handleTogglePreview} />
 
-        <main id="main-content" tabIndex={-1}>
-          {keepUnlocked ? (
+          <main id="main-content" tabIndex={-1}>
             <ExperienceView featuredMemory={featuredMemory} celebrating={heroEntering} />
-          ) : (
-            <ThresholdView
-              featuredMemory={featuredMemory}
-              remainingMs={remainingMs}
-              past={timeReached}
-              onOpenNow={timeReached ? handleOpenNow : undefined}
-            />
-          )}
-        </main>
+          </main>
 
-        {keepUnlocked ? <Footer unlocked onTogglePreview={handleTogglePreview} /> : null}
-      </div>
+          <Footer unlocked onTogglePreview={handleTogglePreview} />
+        </div>
+      ) : null}
 
-      {introActive ? (
+      {showIntro ? (
         <SiteIntro
-          mode={keepUnlocked ? 'opened' : 'sealed'}
+          key={introKey}
+          mode={isMidnightReached ? 'opened' : 'sealed'}
+          locked={!isMidnightReached}
+          remainingMs={remainingMs}
           onReveal={handleIntroReveal}
           onDone={handleIntroDone}
         />
       ) : null}
 
-      {reveal ? (
-        <MidnightReveal onSeal={handleRevealSeal} onLift={handleRevealLift} onDone={handleRevealDone} />
-      ) : null}
-      {keepUnlocked ? <ChapterInterlude enabled={!introActive && !reveal} /> : null}
-      <TouchEffects />
+      {reveal ? <MidnightReveal onLift={handleRevealLift} onDone={handleRevealDone} /> : null}
+      {isUnlocked ? <ChapterInterlude enabled={!introActive && !reveal} /> : null}
+      {isUnlocked ? <TouchEffects /> : null}
     </div>
   );
 }

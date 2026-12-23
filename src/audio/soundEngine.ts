@@ -201,6 +201,20 @@ const TAPE_STOP_VOICES = [
 ] as const;
 
 /**
+ * Locked-seal refusal thud: one pure low sine gliding 110 → 75 Hz, zero-anchored
+ * attack, a 38 ms linear landing on exact zero, then stop 40 ms later. Single
+ * voice, direct to the SFX bus, cleaned up on ended.
+ */
+const LOCKED_THUD_START_HZ = 110;
+const LOCKED_THUD_END_HZ = 75;
+const LOCKED_THUD_DURATION_SECONDS = 0.22;
+const LOCKED_THUD_ATTACK_SECONDS = 0.014;
+const LOCKED_THUD_PEAK = 0.34;
+const LOCKED_THUD_TAIL_FADE_SECONDS = 0.038;
+const LOCKED_THUD_STOP_PAD_SECONDS = 0.04;
+const LOCKED_THUD_GAP_MS = 45;
+
+/**
  * Wish sky-lantern launch: A-minor/add9 celestial swell (A4 → E5 → A5 → B5)
  * staggered across ignition and star-lock into the shared warm filter and
  * stereo micro-delay. Pure sine, four voices max, zero-anchored envelopes.
@@ -323,6 +337,7 @@ export class SoundEngine {
   private lastLightboxSlideAt = Number.NEGATIVE_INFINITY;
   private lastLightboxOpenAt = Number.NEGATIVE_INFINITY;
   private lastLightboxCloseAt = Number.NEGATIVE_INFINITY;
+  private lastLockedThudAt = Number.NEGATIVE_INFINITY;
   private microVoiceCounts = new WeakMap<GainNode, number>();
 
   isMuted = (): boolean => this.muted;
@@ -523,6 +538,72 @@ export class SoundEngine {
       });
     } catch {
       // Optional ritual cue.
+    }
+  };
+
+  /**
+   * Locked wax-seal refusal: one muffled pure sine thud falling 110 → 75 Hz.
+   * Zero-anchored attack, exponential body, 38 ms linear landing on exact zero,
+   * stop 40 ms after the envelope, disconnect on ended. At most one voice.
+   */
+  playLockedThud = (): void => {
+    try {
+      if (this.muted || this.duckSources.size > 0) return;
+      const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (nowMs - this.lastLockedThudAt < LOCKED_THUD_GAP_MS) return;
+      if (!this.ensureGraph()) return;
+
+      const ctx = this.ctx;
+      const bus = this.sfxBus;
+      if (!ctx || !bus || ctx.state === 'closed') return;
+      if (!this.reservePatch(LOCKED_THUD_DURATION_SECONDS + LOCKED_THUD_STOP_PAD_SECONDS)) return;
+      this.lastLockedThudAt = nowMs;
+
+      if (ctx.state !== 'running') {
+        try {
+          void ctx.resume().catch(() => undefined);
+        } catch {
+          // The context may resume before the short thud ends.
+        }
+      }
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+
+      const start = ctx.currentTime + 0.008;
+      const attackEnd = start + LOCKED_THUD_ATTACK_SECONDS;
+      const end = start + LOCKED_THUD_DURATION_SECONDS;
+      const tailStart = end - LOCKED_THUD_TAIL_FADE_SECONDS;
+
+      osc.frequency.setValueAtTime(LOCKED_THUD_START_HZ, start);
+      osc.frequency.exponentialRampToValueAtTime(LOCKED_THUD_END_HZ, tailStart);
+
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(LOCKED_THUD_PEAK, attackEnd);
+      gain.gain.exponentialRampToValueAtTime(MIN_GAIN, tailStart);
+      gain.gain.linearRampToValueAtTime(0, end);
+
+      osc.connect(gain);
+      gain.connect(bus);
+
+      let cleaned = false;
+      const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        try {
+          osc.disconnect();
+          gain.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+      };
+      osc.onended = cleanup;
+
+      osc.start(start);
+      osc.stop(end + LOCKED_THUD_STOP_PAD_SECONDS);
+    } catch {
+      // Optional tactile cue.
     }
   };
 

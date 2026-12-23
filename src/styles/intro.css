@@ -1,17 +1,19 @@
 /* ==========================================================================
-   The Unclasped Folio & Candlelight Sweep — site opening overture
-   A ~3.5s tactile opening: archival espresso cover with engraved bookplate,
-   an oxblood wax seal pinning a taut antique-gold ribbon, a diagonal glint +
-   golden pulse + ribbon unspool, monumental word-by-word serif dedication with
-   an in-glyph gold sheen (Opened), then a luminous obsidian → gold horizon →
-   amber wash sweep carrying the whole folio upward while the real header,
-   headline, tilted photo plate, and copy awaken beneath it.
+   The Sealed Folio & Candlelight Sweep — keepsake cover and wax-seal lock
+   Before IST midnight the folio waits: engraved bookplate, oxblood A · R wax
+   seal on a taut antique-gold ribbon, dedication, live DD · HH · MM · SS
+   countdown, sealed badge and playful early-tap hints. Tapping the locked seal
+   only wobbles it (compositor-only transform) and throws the muffled thud.
+   Once midnight arrives the seal gains a warm ready pulse; tapping it plays
+   the full reveal: pulse → seal lift/dissolve → glint → ribbon unspool →
+   stardust → cover lift at 2.15s → page awakening → overlay unmount at 3.5s.
 
-   Compositor-only: transform / opacity, plus one clipped background-position
-   sheen. No animated filters, blur, shadows, clip-path, size, or letter-spacing.
+   Compositor-only motion: transform / opacity, plus one clipped background
+   sheen. No animated filters, shadows, clip-path, size, or letter-spacing.
    ========================================================================== */
 
 .site-intro {
+  --intro-seal-size: clamp(7.4rem, 24vw, 9.6rem);
   position: fixed;
   inset: 0;
   z-index: 390;
@@ -30,7 +32,7 @@
   outline: none;
 }
 
-/* --- Phase 0: instant-opaque archival folio cover + luminous skirt --------- */
+/* --- Archival folio cover + luminous skirt --------------------------------- */
 
 .site-intro__folio {
   position: absolute;
@@ -241,24 +243,46 @@
   }
 }
 
-/* --- Phase 1: silk ribbon clasp + oxblood wax seal -------------------------- */
+/* --- Centered stage: dedication → wax seal → hints → countdown ------------ */
 
-.site-intro__clasp {
+.site-intro__stage {
   position: absolute;
   inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: calc(env(safe-area-inset-top) + clamp(1.1rem, 4vh, 2.4rem)) var(--gutter)
+    calc(env(safe-area-inset-bottom) + clamp(2.6rem, 7vh, 3.6rem));
+  pointer-events: none;
+  text-align: center;
+}
+
+/* --- Ribbon clasp + oxblood wax seal --------------------------------------- */
+
+.site-intro__clasp {
+  position: relative;
   z-index: 5;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: var(--intro-seal-size);
+  margin-top: clamp(0.85rem, 2.4vh, 1.5rem);
   pointer-events: none;
 }
 
 .site-intro__ribbon {
   position: absolute;
-  top: calc(50% - 8px);
+  top: 50%;
+  margin-top: -8px;
   width: 50%;
   height: 16px;
   display: block;
   transform: scaleX(1);
   will-change: transform;
-  animation: intro-ribbon-unspool 450ms cubic-bezier(0.6, 0, 0.2, 1) 600ms both;
 }
 
 .site-intro__ribbon--left {
@@ -269,6 +293,10 @@
 .site-intro__ribbon--right {
   right: 0;
   transform-origin: 100% 50%;
+}
+
+.site-intro.is-breaking .site-intro__ribbon {
+  animation: intro-ribbon-unspool 450ms cubic-bezier(0.6, 0, 0.2, 1) 600ms both;
 }
 
 @keyframes intro-ribbon-unspool {
@@ -344,6 +372,7 @@
   width: clamp(8rem, 30vw, 12rem);
   aspect-ratio: 1;
   transform: translate3d(-50%, -50%, 0);
+  pointer-events: none;
 }
 
 .site-intro__seal-pulse {
@@ -360,6 +389,26 @@
   opacity: 0;
   transform: scale3d(0.8, 0.8, 1);
   will-change: transform, opacity;
+}
+
+/* Warm, subtle "midnight is here" ready pulse (compositor-only). */
+.site-intro.is-ready:not(.is-breaking) .site-intro__seal-pulse {
+  animation: intro-seal-ready-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes intro-seal-ready-pulse {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale3d(0.94, 0.94, 1);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale3d(1.16, 1.16, 1);
+  }
+}
+
+.site-intro.is-breaking .site-intro__seal-pulse {
   animation: intro-seal-pulse 520ms cubic-bezier(0.22, 1, 0.36, 1) 560ms both;
 }
 
@@ -383,9 +432,43 @@
   left: 50%;
   top: 50%;
   z-index: 2;
-  width: clamp(7.4rem, 24vw, 9.6rem);
+  width: var(--intro-seal-size);
   aspect-ratio: 1;
   transform: translate3d(-50%, -50%, 0) rotate(-11deg);
+}
+
+.site-intro__seal-wobble {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-origin: 50% 56%;
+  will-change: transform;
+}
+
+.site-intro__seal-wobble.is-refusing {
+  animation: intro-seal-refusal 440ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* Resisted early-tap wobble: pure translate3d + rotate, no layout shift. */
+@keyframes intro-seal-refusal {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale3d(1, 1, 1);
+  }
+  18% {
+    transform: translate3d(-4px, 1px, 0) rotate(-3.2deg) scale3d(0.985, 0.985, 1);
+  }
+  38% {
+    transform: translate3d(3px, 0, 0) rotate(2.4deg) scale3d(1.008, 1.008, 1);
+  }
+  58% {
+    transform: translate3d(-2px, 0, 0) rotate(-1.6deg) scale3d(0.995, 0.995, 1);
+  }
+  78% {
+    transform: translate3d(1px, 0, 0) rotate(0.7deg) scale3d(1.002, 1.002, 1);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale3d(1, 1, 1);
+  }
 }
 
 .site-intro__seal {
@@ -394,8 +477,25 @@
   display: block;
   transform-origin: 50% 50%;
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale3d(0.94, 0.94, 1);
+  transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   will-change: transform, opacity;
+}
+
+.site-intro.is-ready:not(.is-breaking) .site-intro__seal {
+  animation: intro-seal-ready 2.6s ease-in-out infinite;
+}
+
+@keyframes intro-seal-ready {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  50% {
+    transform: translate3d(0, 0, 0) scale3d(1.028, 1.028, 1);
+  }
+}
+
+.site-intro.is-breaking .site-intro__seal {
   animation: intro-seal-clasp 1050ms linear both;
 }
 
@@ -490,6 +590,9 @@
   opacity: 0;
   transform: translate3d(-130%, 0, 0) rotate(24deg);
   will-change: transform, opacity;
+}
+
+.site-intro.is-breaking .site-intro__seal-glint {
   animation: intro-seal-glint 500ms cubic-bezier(0.3, 0, 0.2, 1) 430ms both;
 }
 
@@ -510,31 +613,15 @@
   }
 }
 
-/* --- Phase 2: monumental editorial dedication ------------------------------- */
+/* --- Editorial dedication ------------------------------------------------- */
 
 .site-intro__dedication {
-  position: absolute;
-  inset: 0;
-  z-index: 6;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: calc(env(safe-area-inset-top) + clamp(2.2rem, 9vh, 5rem)) var(--gutter)
-    calc(env(safe-area-inset-bottom) + 2rem);
+  width: 100%;
   pointer-events: none;
   text-align: center;
-  will-change: transform, opacity;
-  animation: intro-dedication-drift 1250ms cubic-bezier(0.22, 1, 0.36, 1) 900ms both;
-}
-
-@keyframes intro-dedication-drift {
-  from {
-    transform: scale3d(1, 1, 1);
-  }
-  to {
-    transform: scale3d(1.022, 1.022, 1);
-  }
 }
 
 .site-intro__kicker {
@@ -558,24 +645,6 @@
 
 .site-intro__kicker-slot {
   display: inline-block;
-  opacity: 0;
-  transform: translate3d(0, 105%, 0);
-  will-change: transform, opacity;
-}
-
-.site-intro.is-fonts-ready .site-intro__kicker-slot {
-  animation: intro-kicker-rise 720ms cubic-bezier(0.22, 1, 0.36, 1) 720ms both;
-}
-
-@keyframes intro-kicker-rise {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 105%, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
 }
 
 .site-intro__headline {
@@ -603,25 +672,6 @@
 
 .site-intro__word {
   display: inline-block;
-  opacity: 0;
-  transform: translate3d(0, 115%, 0);
-  will-change: transform, opacity;
-}
-
-.site-intro.is-fonts-ready .site-intro__word {
-  animation: intro-word-rise 760ms cubic-bezier(0.22, 1, 0.36, 1)
-    calc(780ms + var(--word-i) * 70ms) both;
-}
-
-@keyframes intro-word-rise {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 115%, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
 }
 
 /* In-glyph liquid-gold sheen (Opened variant) — zero visible box. */
@@ -644,10 +694,8 @@
   -webkit-text-fill-color: transparent;
 }
 
-.site-intro.is-fonts-ready .site-intro__headline--gold .site-intro__word {
-  animation:
-    intro-word-rise 760ms cubic-bezier(0.22, 1, 0.36, 1) calc(780ms + var(--word-i) * 70ms) both,
-    intro-gold-sheen 950ms cubic-bezier(0.3, 0, 0.2, 1) 1020ms both;
+.site-intro.is-breaking .site-intro__headline--gold .site-intro__word {
+  animation: intro-gold-sheen 950ms cubic-bezier(0.3, 0, 0.2, 1) 1020ms both;
 }
 
 @keyframes intro-gold-sheen {
@@ -678,13 +726,138 @@
 
 .site-intro__whisper-slot {
   display: inline-block;
-  opacity: 0;
-  transform: translate3d(0, 110%, 0);
-  will-change: transform, opacity;
 }
 
-.site-intro.is-fonts-ready .site-intro__whisper-slot {
-  animation: intro-word-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) 1180ms both;
+/* --- Fixed-height teasing slot beneath the seal ---------------------------- */
+
+.site-intro__tease {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 30rem);
+  min-height: 3.35rem;
+  margin-top: clamp(0.55rem, 1.6vh, 0.95rem);
+  color: var(--text-on-dark);
+  font-family: var(--font-serif);
+  font-size: clamp(0.9rem, 0.84rem + 0.32vw, 1.06rem);
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.site-intro__tease-text {
+  display: block;
+  animation: intro-tease-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes intro-tease-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* --- Countdown / sealed badge / midnight caption --------------------------- */
+
+.site-intro__lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: clamp(0.55rem, 1.5vh, 0.8rem);
+  min-height: 4.3rem;
+  margin-top: clamp(0.45rem, 1.5vh, 0.85rem);
+}
+
+.site-intro__countdown {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: clamp(0.38rem, 1.3vw, 0.62rem);
+  margin: 0;
+  color: var(--paper-50);
+  font-family: var(--font-mono);
+  font-size: clamp(1.22rem, 1.02rem + 1vw, 1.78rem);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 0 18px rgba(214, 176, 109, 0.28);
+}
+
+.site-intro__countdown-num {
+  display: inline-block;
+  min-width: 2ch;
+  text-align: center;
+  color: var(--paper-50);
+}
+
+.site-intro__countdown-sep {
+  color: var(--gold-400);
+  opacity: 0.78;
+  font-weight: 400;
+}
+
+.site-intro__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  margin: 0;
+  padding: 0.42rem 0.92rem;
+  border: 1px solid rgba(214, 176, 109, 0.34);
+  border-radius: 999px;
+  background: rgba(15, 11, 8, 0.48);
+  color: var(--gold-300);
+  font-family: var(--font-sans);
+  font-size: clamp(0.6rem, 0.56rem + 0.24vw, 0.7rem);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.site-intro__badge-dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold-400);
+  box-shadow: 0 0 8px rgba(237, 210, 154, 0.65);
+}
+
+.site-intro__ready {
+  margin: 0;
+  padding-top: 0.14rem;
+  color: var(--gold-300);
+  font-family: var(--font-serif);
+  font-size: clamp(1rem, 0.92rem + 0.48vw, 1.22rem);
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 0 22px rgba(214, 176, 109, 0.22);
+  animation: intro-ready-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes intro-ready-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 /* --- Stardust canvas ------------------------------------------------------- */
@@ -698,44 +871,30 @@
   pointer-events: none;
 }
 
-/* --- Single whisper-quiet micro-hint (fades before the sweep) --------------- */
+/* --- Persistent quiet hint (no auto-fade while waiting) -------------------- */
 
 .site-intro__hint {
   position: absolute;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + clamp(1.25rem, 3.2vh, 1.9rem));
+  bottom: calc(env(safe-area-inset-bottom) + clamp(1.15rem, 3vh, 1.8rem));
   z-index: 8;
   transform: translateX(-50%);
+  width: max-content;
+  max-width: 88vw;
   color: var(--text-on-dark-faint);
   font-family: var(--font-sans);
   font-size: 0.6rem;
   font-weight: 500;
-  line-height: 1.4;
-  letter-spacing: 0.28em;
-  text-indent: 0.28em;
+  line-height: 1.5;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+  text-align: center;
   text-transform: uppercase;
-  white-space: nowrap;
   pointer-events: none;
-  opacity: 0;
-  animation: intro-hint 2000ms linear both;
+  opacity: 0.54;
 }
 
-@keyframes intro-hint {
-  0% {
-    opacity: 0;
-  }
-  30% {
-    opacity: 0.5;
-  }
-  76% {
-    opacity: 0.5;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-/* --- Phase 3: luminous cover sweep + true hero awakening -------------------- */
+/* --- Phase 3: luminous cover sweep + true hero awakening ------------------- */
 
 .app[data-intro-phase="revealing"] .site-intro__folio {
   animation: intro-cover-lift 950ms cubic-bezier(0.70, 0, 0.22, 1) both;
@@ -743,6 +902,10 @@
 
 .app[data-intro-phase="revealing"] .site-intro__dedication {
   animation: intro-dedication-out 340ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.app[data-intro-phase="revealing"] .site-intro__lockup {
+  animation: intro-meta-out 300ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 @keyframes intro-cover-lift {
@@ -757,11 +920,20 @@
 @keyframes intro-dedication-out {
   from {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1.022, 1.022, 1);
+    transform: translate3d(0, 0, 0);
   }
   to {
     opacity: 0;
-    transform: translate3d(0, -18px, 0) scale3d(1.022, 1.022, 1);
+    transform: translate3d(0, -18px, 0);
+  }
+}
+
+@keyframes intro-meta-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 
@@ -828,7 +1000,7 @@
   }
 }
 
-/* Tap / Escape fast-forward: ~350ms graceful dissolve, never a hard cut. */
+/* Quick fast-forward variant (~350ms graceful dissolve, never a hard cut). */
 .app[data-intro-phase="revealing"].intro-skipping .site-intro__folio {
   animation: intro-cover-skip 350ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
@@ -866,7 +1038,7 @@
 
 @keyframes intro-hint-out {
   from {
-    opacity: 0.45;
+    opacity: 0.54;
   }
   to {
     opacity: 0;
@@ -882,10 +1054,13 @@
   }
 }
 
-/* --- Reduced motion: static cover, one serene 350ms opacity fade ----------- */
+/* --- Reduced motion: static cover, one serene 350ms opacity fade on break --- */
 
 .site-intro.is-reduced {
-  cursor: default;
+  cursor: pointer;
+}
+
+.app[data-intro-phase="revealing"] .site-intro.is-reduced {
   animation: intro-reduced-fade 350ms ease both;
 }
 
@@ -921,6 +1096,11 @@
   transform: scaleX(1);
 }
 
+.site-intro.is-reduced .site-intro__seal-wobble {
+  animation: none;
+  transform: none;
+}
+
 .site-intro.is-reduced .site-intro__seal {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
@@ -928,7 +1108,12 @@
 }
 
 .site-intro.is-reduced .site-intro__seal-pulse {
+  opacity: 0.32;
+  transform: scale3d(1, 1, 1);
   animation: none;
+}
+
+.site-intro.is-reduced.is-locked .site-intro__seal-pulse {
   opacity: 0;
 }
 
@@ -936,19 +1121,61 @@
   display: none;
 }
 
-.site-intro.is-reduced .site-intro__dedication {
-  display: none;
+.site-intro.is-reduced .site-intro__tease-text,
+.site-intro.is-reduced .site-intro__ready {
+  animation: none;
 }
 
-.site-intro.is-reduced .site-intro__hint {
-  display: none;
+.site-intro.is-reduced .site-intro__headline--gold .site-intro__word {
+  animation: none;
+}
+
+/* Compact viewports: shrink the seal and headline so the countdown never clips. */
+@media (max-height: 640px) {
+  .site-intro {
+    --intro-seal-size: clamp(5.6rem, 17vh, 7.2rem);
+  }
+
+  .site-intro__stage {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 2.25rem);
+  }
+
+  .site-intro__clasp {
+    margin-top: 0.7rem;
+  }
+
+  .site-intro__headline {
+    font-size: clamp(1.6rem, 7.4vh, 2.6rem);
+  }
+
+  .site-intro__tease {
+    min-height: 2.9rem;
+    margin-top: 0.35rem;
+  }
+
+  .site-intro__lockup {
+    min-height: 3.6rem;
+    margin-top: 0.3rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .app[data-intro-phase="revealing"] .site-intro__folio,
+  .app[data-intro-phase="revealing"] .site-intro__dedication,
+  .app[data-intro-phase="revealing"] .site-intro__lockup,
   .app[data-intro-phase="revealing"] .site-header,
   .app[data-intro-phase="revealing"] .hero__title,
   .app[data-intro-phase="revealing"] .hero__stack,
   .app[data-intro-phase="revealing"] .hero__body {
+    animation: none;
+  }
+
+  .site-intro.is-ready:not(.is-breaking) .site-intro__seal,
+  .site-intro.is-ready:not(.is-breaking) .site-intro__seal-pulse {
+    animation: none;
+  }
+
+  .site-intro__seal-wobble.is-refusing {
     animation: none;
   }
 }

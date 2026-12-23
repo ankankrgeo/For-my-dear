@@ -1,28 +1,39 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { bgmEngine } from '../audio/bgmEngine';
-import { soundEngine } from '../audio/soundEngine';
+import { haptic, soundEngine } from '../audio/soundEngine';
 import { content } from '../data/content';
 import { useModal } from '../hooks/useModal';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { pad2, splitRemaining } from '../lib/time';
 
 export type SiteIntroPhase = 'active' | 'revealing' | 'done';
 
+export const LOCKED_SEAL_MESSAGES = [
+  'Still sealed until midnight, Jan 1.',
+  'Nice try — no peeking before 2027.',
+  'Patience. Good things wait for 12:00 AM.',
+  "That wax seal isn't budging early.",
+  'I admire the persistence… come back at midnight.',
+] as const;
+
 interface SiteIntroProps {
-  /** Which underlying keepsake view is waiting behind the cover. */
+  /** Which dedication sits under the seal: waiting ("sealed") or arrived ("opened"). */
   mode: 'sealed' | 'opened';
-  /** Fired when the cover begins lifting (quick = tapped/skipped fast-forward). */
+  /** True until the trusted clock reaches 2027-01-01 00:00:00 IST (preview unlocks immediately). */
+  locked: boolean;
+  /** Remaining ms until IST midnight while locked. */
+  remainingMs: number;
+  /** Fired when the cover begins lifting (quick = reduced-motion fast fade). */
   onReveal: (quick?: boolean) => void;
   /** Fired once the overlay has finished and should unmount. */
   onDone: () => void;
 }
 
-/* Timeline (ms from mount). Mirrors keyframe delays in intro.css. */
+/* Timeline (ms from the unlocking tap). Mirrors keyframe delays in intro.css. */
 const REVEAL_MS = 2150;
 const TOTAL_MS = 3500;
 const FAILSAFE_MS = 4800;
 const REDUCED_MS = 350;
-const SKIP_MS = 350;
-const FONT_WAIT_MS = 250;
 
 /* Delayed-start, two-sprite stardust canvas. */
 const MOBILE_BREAKPOINT = 768;
@@ -157,39 +168,34 @@ function buildGlintSprite(core: Rgb, gold: Rgb, deep: Rgb): HTMLCanvasElement {
 }
 
 /**
- * "The Unclasped Folio & Candlelight Sweep" — the keepsake opening overture.
+ * "The Sealed Folio & Candlelight Sweep" — the keepsake cover.
  *
- * Phase 0 — an instant-opaque archival cover: warm espresso matte, static
- *           grain, breathing candlelight pool and an engraved bookplate with
- *           double-mitered corner ornaments; fonts race a 250 ms cap.
- * Phase 1 — a taut antique-gold silk ribbon is pinned by a tactile oxblood
- *           A · R wax seal. A diagonal glint sweeps it; at 0.6 s a golden pulse
- *           blooms, the seal lifts away, the ribbon halves unspool outward and
- *           central stardust motes receive an outward buoyancy nudge.
- * Phase 2 — magazine-scale serif dedication rises word-by-word inside masked
- *           baselines (with an in-glyph gold sheen on the Opened variant) while
- *           the lockup micro-drifts and bokeh + glint sprites drift upward.
- * Phase 3 — the dedication lifts away and the whole folio (with a pre-baked
- *           obsidian → gold horizon hairline → amber wash skirt) sweeps upward
- *           off the viewport as the real header/headline/photo plate/body
- *           awaken beneath it. Scoped strictly to [data-intro-phase="revealing"].
- * Phase 4 — stardust lingers over the live hero for ~280 ms, fades to zero,
- *           the canvas buffer releases, scroll/focus restore, and it unmounts.
+ * While locked (before 2027-01-01 00:00:00 IST) the archival folio stays put:
+ * the oxblood A · R wax seal rests on its taut antique-gold ribbon, the live
+ * DD · HH · MM · SS countdown ticks below, and tapping the seal only answers
+ * with a resisted wobble, a muffled sine thud, and the next teasing hint.
  *
- * Compositor-only: transform / opacity / one text-clipped background-position.
+ * Once midnight arrives the seal gains a warm ready pulse and the caption
+ * invites the tap. That tap runs the full original reveal from the seal
+ * (pulse → lift/dissolve → glint → ribbon unspool → stardust → onReveal at
+ * 2.15s while the folio sweeps off the viewport → onDone at 3.5s). Motion is
+ * compositor-only: transform / opacity, plus one clipped gold background.
  */
-export function SiteIntro({ mode, onReveal, onDone }: SiteIntroProps) {
+export function SiteIntro({ mode, locked, remainingMs, onReveal, onDone }: SiteIntroProps) {
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const reducedMotion = useReducedMotion();
   const timers = useRef<number[]>([]);
   const finished = useRef(false);
-  const phaseRef = useRef<SiteIntroPhase>('active');
+  const phaseRef = useRef<'active' | 'revealing' | 'done'>('active');
   const onRevealRef = useRef(onReveal);
   const onDoneRef = useRef(onDone);
   onRevealRef.current = onReveal;
   onDoneRef.current = onDone;
-  const [fontsReady, setFontsReady] = useState(false);
+
+  const [breaking, setBreaking] = useState(false);
+  const [teaseStep, setTeaseStep] = useState(0);
+  const [wobbleKey, setWobbleKey] = useState(0);
 
   const fromInitial = content.people.from.trim().charAt(0).toUpperCase() || 'A';
   const toInitial = content.people.to.trim().charAt(0).toUpperCase() || 'R';
@@ -201,10 +207,18 @@ export function SiteIntro({ mode, onReveal, onDone }: SiteIntroProps) {
   const headlineWords = mode === 'opened' ? ['A', 'keepsake', 'for', '2027.'] : ['Until', 'midnight', 'arrives.'];
   const headlineText = mode === 'opened' ? 'A keepsake for 2027.' : 'Until midnight arrives.';
   const whisper = mode === 'sealed' ? 'One memory is already waiting.' : '';
-  const dialogLabel =
-    mode === 'opened'
-      ? `${kicker}. ${headlineText}`
-      : `${kicker}. ${headlineText} ${whisper}`;
+
+  const countdownParts = splitRemaining(locked ? remainingMs : 0);
+  const countdownLabel = `${countdownParts.days} days, ${countdownParts.hours} hours, ${countdownParts.minutes} minutes, ${countdownParts.seconds} seconds until midnight.`;
+  const statusLine = locked
+    ? `Sealed until Jan 1, 12:00 AM. ${countdownLabel}`
+    : 'Midnight is here — tap to break the seal.';
+  const dialogLabel = `${kicker}. ${headlineText}${whisper ? ` ${whisper}` : ''} ${statusLine}`;
+
+  const teaseMessage =
+    locked && teaseStep > 0
+      ? LOCKED_SEAL_MESSAGES[(teaseStep - 1) % LOCKED_SEAL_MESSAGES.length]
+      : '';
 
   const clearTimers = useCallback(() => {
     timers.current.forEach((timer) => window.clearTimeout(timer));
@@ -219,12 +233,13 @@ export function SiteIntro({ mode, onReveal, onDone }: SiteIntroProps) {
     onDoneRef.current();
   }, [clearTimers]);
 
-  const unlockAudioFromGesture = useCallback(() => {
+  const unlockAudioFromGesture = useCallback((startBgm: boolean) => {
     try {
       soundEngine.unlock();
     } catch {
       // Audio is progressive; the opening still continues.
     }
+    if (!startBgm) return;
     try {
       bgmEngine.onUserGesture();
     } catch {
@@ -232,86 +247,89 @@ export function SiteIntro({ mode, onReveal, onDone }: SiteIntroProps) {
     }
   }, []);
 
-  const beginSkip = useCallback(() => {
-    if (reducedMotion) {
-      finish();
-      return;
-    }
+  const beginBreak = useCallback(() => {
     if (phaseRef.current !== 'active') return;
     phaseRef.current = 'revealing';
+    unlockAudioFromGesture(true);
+    try {
+      haptic([8, 18, 8]);
+    } catch {
+      // Haptics are optional.
+    }
     clearTimers();
-    onRevealRef.current(true);
-    timers.current.push(window.setTimeout(finish, SKIP_MS));
+    setWobbleKey(0);
+    setBreaking(true);
+
+    if (reducedMotion) {
+      // Serene 350 ms cover fade; no stardust, no sweep.
+      onRevealRef.current(false);
+      timers.current.push(window.setTimeout(finish, REDUCED_MS));
+      timers.current.push(window.setTimeout(finish, FAILSAFE_MS));
+      return;
+    }
+
+    // Full original wax-break timeline, now started by the unlocking tap.
+    timers.current.push(
+      window.setTimeout(() => {
+        if (phaseRef.current !== 'revealing') return;
+        onRevealRef.current(false);
+      }, REVEAL_MS),
+    );
+    timers.current.push(window.setTimeout(finish, TOTAL_MS));
     timers.current.push(window.setTimeout(finish, FAILSAFE_MS));
-  }, [reducedMotion, clearTimers, finish]);
+  }, [reducedMotion, clearTimers, finish, unlockAudioFromGesture]);
 
   const handleTap = useCallback(() => {
-    unlockAudioFromGesture();
-    beginSkip();
-  }, [unlockAudioFromGesture, beginSkip]);
+    if (phaseRef.current !== 'active') return;
 
-  // Font race: crisp serif glyphs on the first dedication frame; never wait past 250 ms.
-  useEffect(() => {
-    let cancelled = false;
-    const markReady = () => {
-      if (!cancelled) setFontsReady(true);
-    };
-    try {
-      if (typeof document !== 'undefined' && 'fonts' in document) {
-        const ready = document.fonts.ready;
-        if (ready && typeof ready.then === 'function') {
-          ready.then(markReady, markReady);
-        } else {
-          markReady();
-        }
-      } else {
-        markReady();
+    if (locked) {
+      // Early tap: no reveal, no BGM. Just a resisted wobble, a muffled thud
+      // and the next teasing line in the fixed-height slot beneath the seal.
+      unlockAudioFromGesture(false);
+      try {
+        soundEngine.playLockedThud();
+      } catch {
+        // The thud is optional.
       }
-    } catch {
-      markReady();
+      try {
+        haptic(4);
+      } catch {
+        // Haptics are optional.
+      }
+      if (!reducedMotion) setWobbleKey((key) => key + 1);
+      setTeaseStep((step) => step + 1);
+      return;
     }
-    const timer = window.setTimeout(markReady, FONT_WAIT_MS);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, []);
 
-  // Master timeline. Reduced motion runs a single serene 350 ms fade.
+    beginBreak();
+  }, [locked, reducedMotion, beginBreak, unlockAudioFromGesture]);
+
+  // Reset the local state machine on mount/unmount and clear any pending timers.
   useEffect(() => {
     finished.current = false;
     phaseRef.current = 'active';
-    clearTimers();
+    return () => {
+      clearTimers();
+    };
+  }, [clearTimers]);
 
-    if (reducedMotion) {
-      timers.current.push(window.setTimeout(finish, REDUCED_MS));
-    } else {
-      timers.current.push(
-        window.setTimeout(() => {
-          if (phaseRef.current !== 'active') return;
-          phaseRef.current = 'revealing';
-          onRevealRef.current(false);
-        }, REVEAL_MS),
-      );
-      timers.current.push(window.setTimeout(finish, TOTAL_MS));
-    }
-    timers.current.push(window.setTimeout(finish, FAILSAFE_MS));
-
+  // If the tab hides mid-reveal, settle immediately; while merely locked the
+  // folio simply stays put (countdown keeps up through the trusted clock).
+  useEffect(() => {
+    if (!breaking) return;
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') finish();
     };
     document.addEventListener('visibilitychange', onVisibility);
     if (document.visibilityState === 'hidden') finish();
-
     return () => {
-      clearTimers();
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [reducedMotion, clearTimers, finish]);
+  }, [breaking, finish]);
 
-  // Delayed-start, allocation-free two-sprite stardust. Skipped under reduced motion.
+  // Stardust only runs during the reveal, never while idling on the lock.
   useEffect(() => {
-    if (reducedMotion) return;
+    if (!breaking || reducedMotion) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d', { alpha: true });
@@ -469,15 +487,22 @@ export function SiteIntro({ mode, onReveal, onDone }: SiteIntroProps) {
     return () => {
       stopAndRelease();
     };
-  }, [reducedMotion]);
+  }, [breaking, reducedMotion]);
 
-  // Scroll lock, focus containment, Escape to skip, and clean focus restore.
+  // Scroll lock, focus containment, Escape (same as a tap), focus restore.
   useModal({ active: true, containerRef: overlayRef, onClose: handleTap });
 
   return (
     <div
       ref={overlayRef}
-      className={`site-intro${reducedMotion ? ' is-reduced' : ''}${fontsReady ? ' is-fonts-ready' : ''}`}
+      className={[
+        'site-intro',
+        reducedMotion ? 'is-reduced' : '',
+        locked ? 'is-locked' : 'is-ready',
+        breaking ? 'is-breaking' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       role="dialog"
       aria-modal="true"
       aria-label={dialogLabel}
@@ -485,6 +510,12 @@ export function SiteIntro({ mode, onReveal, onDone }: SiteIntroProps) {
       data-autofocus
       data-sound="none"
       onClick={handleTap}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          handleTap();
+        }
+      }}
     >
       <div className="site-intro__folio" aria-hidden="true">
         <div className="site-intro__grain" />
@@ -521,107 +552,144 @@ export function SiteIntro({ mode, onReveal, onDone }: SiteIntroProps) {
           </span>
         </div>
 
-        <div className="site-intro__clasp">
-          <span className="site-intro__ribbon site-intro__ribbon--left">
-            <span className="site-intro__ribbon-trim site-intro__ribbon-trim--top" />
-            <span className="site-intro__ribbon-band" />
-            <span className="site-intro__ribbon-trim site-intro__ribbon-trim--bottom" />
-          </span>
-          <span className="site-intro__ribbon site-intro__ribbon--right">
-            <span className="site-intro__ribbon-trim site-intro__ribbon-trim--top" />
-            <span className="site-intro__ribbon-band" />
-            <span className="site-intro__ribbon-trim site-intro__ribbon-trim--bottom" />
-          </span>
-
-          <span className="site-intro__pulse-anchor">
-            <span className="site-intro__seal-pulse" />
-          </span>
-
-          <span className="site-intro__seal-anchor">
-            <span className="site-intro__seal">
-              <span className="site-intro__seal-shadow" />
-              <svg className="site-intro__wax-svg" viewBox="0 0 160 160" focusable="false">
-                <defs>
-                  <radialGradient id="si-wax" cx="34%" cy="28%" r="78%">
-                    <stop offset="0%" stopColor="#e07a5c" />
-                    <stop offset="28%" stopColor="#c0563c" />
-                    <stop offset="56%" stopColor="#a03f29" />
-                    <stop offset="82%" stopColor="#7e2f1e" />
-                    <stop offset="100%" stopColor="#5f2014" />
-                  </radialGradient>
-                  <radialGradient id="si-wax-sheen" cx="30%" cy="24%" r="62%">
-                    <stop offset="0%" stopColor="rgba(255,226,208,0.36)" />
-                    <stop offset="55%" stopColor="rgba(255,226,208,0.05)" />
-                    <stop offset="100%" stopColor="rgba(255,226,208,0)" />
-                  </radialGradient>
-                  <linearGradient id="si-wax-gold" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="#fff6e2" />
-                    <stop offset="52%" stopColor="#edd29a" />
-                    <stop offset="100%" stopColor="#c29a58" />
-                  </linearGradient>
-                </defs>
-                <path className="site-intro__wax-blob" d={WAX_BLOB_PATH} fill="url(#si-wax)" />
-                <path className="site-intro__wax-sheen" d={WAX_BLOB_PATH} fill="url(#si-wax-sheen)" />
-                <path className="site-intro__wax-rim" d={WAX_BLOB_PATH} />
-                <circle cx="80" cy="80" r="53" fill="none" stroke="rgba(56,16,8,0.56)" strokeWidth="2.2" />
-                <circle cx="80" cy="81.6" r="52.4" fill="none" stroke="rgba(255,226,208,0.16)" strokeWidth="1" />
-                <circle cx="80" cy="80" r="44" fill="none" stroke="rgba(56,16,8,0.28)" strokeWidth="1" />
-                <text
-                  className="site-intro__wax-mono-shadow"
-                  x="80"
-                  y="84.5"
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                >
-                  {monogram}
-                </text>
-                <text
-                  className="site-intro__wax-mono"
-                  x="80"
-                  y="83"
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                >
-                  {monogram}
-                </text>
-              </svg>
-              <span className="site-intro__seal-glint-clip">
-                <span className="site-intro__seal-glint" />
-              </span>
-            </span>
-          </span>
-        </div>
-
-        <div className="site-intro__dedication">
-          <p className="site-intro__kicker">
-            <span className="site-intro__kicker-mask">
-              <span className="site-intro__kicker-slot">{kicker}</span>
-            </span>
-          </p>
-
-          <h2
-            className={`site-intro__headline${mode === 'opened' ? ' site-intro__headline--gold' : ''}`}
-            aria-label={headlineText}
-          >
-            {headlineWords.map((word, index) => (
-              <span className="site-intro__word-mask" key={`${word}-${index}`}>
-                <span
-                  className="site-intro__word"
-                  style={{ '--word-i': index } as CSSProperties}
-                >
-                  {word}
-                </span>
-              </span>
-            ))}
-          </h2>
-
-          {mode === 'sealed' ? (
-            <p className="site-intro__whisper">
-              <span className="site-intro__whisper-mask">
-                <span className="site-intro__whisper-slot">{whisper}</span>
+        <div className="site-intro__stage">
+          <div className="site-intro__dedication">
+            <p className="site-intro__kicker">
+              <span className="site-intro__kicker-mask">
+                <span className="site-intro__kicker-slot">{kicker}</span>
               </span>
             </p>
-          ) : null}
+
+            <h2
+              className={`site-intro__headline${mode === 'opened' ? ' site-intro__headline--gold' : ''}`}
+              aria-label={headlineText}
+            >
+              {headlineWords.map((word, index) => (
+                <span className="site-intro__word-mask" key={`${word}-${index}`}>
+                  <span
+                    className="site-intro__word"
+                    style={{ '--word-i': index } as CSSProperties}
+                  >
+                    {word}
+                  </span>
+                </span>
+              ))}
+            </h2>
+
+            {mode === 'sealed' ? (
+              <p className="site-intro__whisper">
+                <span className="site-intro__whisper-mask">
+                  <span className="site-intro__whisper-slot">{whisper}</span>
+                </span>
+              </p>
+            ) : null}
+          </div>
+
+          <div className="site-intro__clasp">
+            <span className="site-intro__ribbon site-intro__ribbon--left">
+              <span className="site-intro__ribbon-trim site-intro__ribbon-trim--top" />
+              <span className="site-intro__ribbon-band" />
+              <span className="site-intro__ribbon-trim site-intro__ribbon-trim--bottom" />
+            </span>
+            <span className="site-intro__ribbon site-intro__ribbon--right">
+              <span className="site-intro__ribbon-trim site-intro__ribbon-trim--top" />
+              <span className="site-intro__ribbon-band" />
+              <span className="site-intro__ribbon-trim site-intro__ribbon-trim--bottom" />
+            </span>
+
+            <span className="site-intro__pulse-anchor">
+              <span className="site-intro__seal-pulse" />
+            </span>
+
+            <span className="site-intro__seal-anchor">
+              <span
+                key={wobbleKey}
+                className={`site-intro__seal-wobble${wobbleKey > 0 ? ' is-refusing' : ''}`}
+              >
+                <span className="site-intro__seal">
+                  <span className="site-intro__seal-shadow" />
+                  <svg className="site-intro__wax-svg" viewBox="0 0 160 160" focusable="false">
+                    <defs>
+                      <radialGradient id="si-wax" cx="34%" cy="28%" r="78%">
+                        <stop offset="0%" stopColor="#e07a5c" />
+                        <stop offset="28%" stopColor="#c0563c" />
+                        <stop offset="56%" stopColor="#a03f29" />
+                        <stop offset="82%" stopColor="#7e2f1e" />
+                        <stop offset="100%" stopColor="#5f2014" />
+                      </radialGradient>
+                      <radialGradient id="si-wax-sheen" cx="30%" cy="24%" r="62%">
+                        <stop offset="0%" stopColor="rgba(255,226,208,0.36)" />
+                        <stop offset="55%" stopColor="rgba(255,226,208,0.05)" />
+                        <stop offset="100%" stopColor="rgba(255,226,208,0)" />
+                      </radialGradient>
+                      <linearGradient id="si-wax-gold" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stopColor="#fff6e2" />
+                        <stop offset="52%" stopColor="#edd29a" />
+                        <stop offset="100%" stopColor="#c29a58" />
+                      </linearGradient>
+                    </defs>
+                    <path className="site-intro__wax-blob" d={WAX_BLOB_PATH} fill="url(#si-wax)" />
+                    <path className="site-intro__wax-sheen" d={WAX_BLOB_PATH} fill="url(#si-wax-sheen)" />
+                    <path className="site-intro__wax-rim" d={WAX_BLOB_PATH} />
+                    <circle cx="80" cy="80" r="53" fill="none" stroke="rgba(56,16,8,0.56)" strokeWidth="2.2" />
+                    <circle cx="80" cy="81.6" r="52.4" fill="none" stroke="rgba(255,226,208,0.16)" strokeWidth="1" />
+                    <circle cx="80" cy="80" r="44" fill="none" stroke="rgba(56,16,8,0.28)" strokeWidth="1" />
+                    <text
+                      className="site-intro__wax-mono-shadow"
+                      x="80"
+                      y="84.5"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      {monogram}
+                    </text>
+                    <text
+                      className="site-intro__wax-mono"
+                      x="80"
+                      y="83"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      {monogram}
+                    </text>
+                  </svg>
+                  <span className="site-intro__seal-glint-clip">
+                    <span className="site-intro__seal-glint" />
+                  </span>
+                </span>
+              </span>
+            </span>
+          </div>
+
+          <div className="site-intro__tease">
+            {teaseMessage ? (
+              <span key={teaseStep} className="site-intro__tease-text">
+                {teaseMessage}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="site-intro__lockup">
+            {locked ? (
+              <>
+                <p className="site-intro__countdown" role="timer" aria-label={countdownLabel}>
+                  <span className="site-intro__countdown-num">{pad2(countdownParts.days)}</span>
+                  <span className="site-intro__countdown-sep">·</span>
+                  <span className="site-intro__countdown-num">{pad2(countdownParts.hours)}</span>
+                  <span className="site-intro__countdown-sep">·</span>
+                  <span className="site-intro__countdown-num">{pad2(countdownParts.minutes)}</span>
+                  <span className="site-intro__countdown-sep">·</span>
+                  <span className="site-intro__countdown-num">{pad2(countdownParts.seconds)}</span>
+                </p>
+                <p className="site-intro__badge">
+                  <span className="site-intro__badge-dot" />
+                  Sealed until Jan 1 · 12:00 AM
+                </p>
+              </>
+            ) : (
+              <p className="site-intro__ready">Midnight is here — tap to break the seal.</p>
+            )}
+          </div>
         </div>
       </div>
 
@@ -630,7 +698,7 @@ export function SiteIntro({ mode, onReveal, onDone }: SiteIntroProps) {
       ) : null}
 
       <div className="site-intro__hint" aria-hidden="true">
-        Tap anywhere
+        {locked ? 'No peeking — tap to test the seal' : 'Tap anywhere to break the seal'}
       </div>
     </div>
   );

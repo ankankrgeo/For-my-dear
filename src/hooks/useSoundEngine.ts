@@ -56,8 +56,11 @@ export function useSoundscape(enabled: boolean): void {
   const reducedMotion = useReducedMotion();
 
   // Gesture unlock: creating the AudioContext is deferred until a real gesture.
+  // While the wax seal is still locked the app is disabled here, so BGM can
+  // never start before the seal is broken. The seal's own unlock gesture hands
+  // the first play straight to the engines.
   useEffect(() => {
-    if (typeof document === 'undefined') return;
+    if (!enabled || typeof document === 'undefined') return;
     const unlock = () => {
       try {
         soundEngine.unlock();
@@ -75,7 +78,7 @@ export function useSoundscape(enabled: boolean): void {
       document.removeEventListener('touchstart', unlock, options);
       document.removeEventListener('keydown', unlock, options);
     };
-  }, []);
+  }, [enabled]);
 
   // Background music pauses gently when the tab is hidden and returns on focus.
   useEffect(() => {

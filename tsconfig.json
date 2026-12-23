@@ -18,5 +18,5 @@
     "noUncheckedIndexedAccess": false,
     "types": ["vite/client"]
   },
-  "include": ["src"]
+  "include": ["src", "api"]
 }
