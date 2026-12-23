@@ -25,15 +25,15 @@ import { HeartSealIcon, PenIcon, StarMarkIcon, TrashIcon } from './icons';
 type WishPhase = 'composing' | 'launching' | 'sealed';
 
 /**
- * 3-beat launch (4.2s hard fail-safe):
- * Beat 1  0.00–0.90s  candle glow blooms from the slip, slip condenses, lantern fills & hovers
- * Beat 2  0.90–2.76s  breeze-drift S-curve ascent with pendulum sway and 12 embers
- * Beat 3  2.60–3.30s  hairline flare cross-dissolves the lantern into the North Star + kept reveal
+ * 3-phase sky-lantern ascent (3.5s flight, 3.6s finish, 4.4s hard fail-safe):
+ * Phase 1  0%–22%   warming hover + amber ignition glow as the slip folds away (400ms)
+ * Phase 2  22%–82%  buoyant S-curve climb (-16px → +14px → 0px) with pendulum sway + burner embers
+ * Phase 3  82%–100% zenith bloom into the celestial heart at the kept-card heart center
  */
-const LAUNCH_TOTAL_MS = 3300;
+const LAUNCH_TOTAL_MS = 3600;
 const LAUNCH_REDUCED_MS = 350;
-const LAUNCH_FAILSAFE_MS = 4200;
-const WISH_BGM_RELEASE_MS = 2660;
+const LAUNCH_FAILSAFE_MS = 4400;
+const WISH_BGM_RELEASE_MS = 2900;
 
 const WISH_ARCHIVE_STAMP = 'KEPT FOR 2027 · 01 · 01 · 2027';
 const WISH_ACTION_LAUNCH = 'Light & release into 2027';
@@ -52,26 +52,31 @@ interface WishEmber {
   peak: number;
 }
 
-/** 12 ultra-lightweight CSS embers (translate3d + opacity only); unmounted with the overlay. */
+/**
+ * 12 burner-zone embers. Each (ox, oy) is precomputed from the lantern flight
+ * curve at its release time (delay) so sparks detach from the lower burner as
+ * it climbs, then drift gently downward + outward. translate3d + opacity only.
+ */
 const WISH_EMBERS: readonly WishEmber[] = [
-  { ox: -8, oy: 0, dx: -26, dy: -312, size: 4, delay: 900, dur: 1580, peak: 0.82 },
-  { ox: 10, oy: 12, dx: 22, dy: -292, size: 3, delay: 980, dur: 1480, peak: 0.74 },
-  { ox: -18, oy: 26, dx: -42, dy: -268, size: 3, delay: 1050, dur: 1520, peak: 0.68 },
-  { ox: 16, oy: 4, dx: 34, dy: -326, size: 4, delay: 1120, dur: 1600, peak: 0.78 },
-  { ox: 0, oy: 36, dx: -8, dy: -246, size: 2, delay: 1180, dur: 1360, peak: 0.62 },
-  { ox: -22, oy: 14, dx: -46, dy: -282, size: 2, delay: 1240, dur: 1440, peak: 0.66 },
-  { ox: 22, oy: 30, dx: 42, dy: -258, size: 3, delay: 1300, dur: 1420, peak: 0.6 },
-  { ox: -4, oy: 46, dx: -16, dy: -224, size: 4, delay: 1360, dur: 1340, peak: 0.56 },
-  { ox: 12, oy: 18, dx: 28, dy: -304, size: 3, delay: 1420, dur: 1500, peak: 0.7 },
-  { ox: -14, oy: 38, dx: -32, dy: -240, size: 2, delay: 1480, dur: 1320, peak: 0.54 },
-  { ox: 6, oy: 8, dx: 12, dy: -330, size: 3, delay: 1540, dur: 1520, peak: 0.64 },
-  { ox: 24, oy: 42, dx: 48, dy: -228, size: 2, delay: 1600, dur: 1280, peak: 0.5 },
+  { ox: -4, oy: 92, dx: -15, dy: 44, size: 3, delay: 560, dur: 1120, peak: 0.82 },
+  { ox: 5, oy: 89, dx: 17, dy: 50, size: 4, delay: 690, dur: 1180, peak: 0.86 },
+  { ox: -7, oy: 79, dx: -13, dy: 38, size: 3, delay: 830, dur: 1050, peak: 0.78 },
+  { ox: -4, oy: 69, dx: 15, dy: 42, size: 2, delay: 970, dur: 1000, peak: 0.74 },
+  { ox: -17, oy: 59, dx: -20, dy: 46, size: 3, delay: 1110, dur: 1200, peak: 0.8 },
+  { ox: -11, oy: 49, dx: 14, dy: 40, size: 4, delay: 1250, dur: 1100, peak: 0.84 },
+  { ox: -7, oy: 41, dx: 13, dy: 36, size: 3, delay: 1410, dur: 1040, peak: 0.76 },
+  { ox: -11, oy: 34, dx: -16, dy: 38, size: 2, delay: 1580, dur: 1000, peak: 0.7 },
+  { ox: 7, oy: 27, dx: 13, dy: 32, size: 3, delay: 1750, dur: 960, peak: 0.74 },
+  { ox: 8, oy: 22, dx: -11, dy: 30, size: 2, delay: 1930, dur: 900, peak: 0.68 },
+  { ox: 15, oy: 19, dx: 14, dy: 28, size: 3, delay: 2100, dur: 880, peak: 0.7 },
+  { ox: 6, oy: 16, dx: -9, dy: 24, size: 2, delay: 2260, dur: 840, peak: 0.64 },
 ];
 
-/** Inline paper lantern with warm core breath and flame; mounts only mid-flight. */
+/** Inline paper lantern with attached golden halo, warm core breath and flickering flame. */
 const WishLantern = memo(function WishLantern() {
   return (
     <span className="wish-lantern-wrap">
+      <span className="wish-lantern__halo" />
       <svg className="wish-lantern" viewBox="0 0 120 150" focusable="false">
         <defs>
           <linearGradient id="wishLanternPaper" x1="0" y1="0" x2="0" y2="1">
@@ -83,6 +88,11 @@ const WishLantern = memo(function WishLantern() {
             <stop offset="0%" stopColor="#fffbe9" stopOpacity="0.98" />
             <stop offset="38%" stopColor="#f7c974" stopOpacity="0.58" />
             <stop offset="100%" stopColor="#f4c36e" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="wishLanternBurner" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#fff8e4" stopOpacity="0.92" />
+            <stop offset="44%" stopColor="#ffd98e" stopOpacity="0.56" />
+            <stop offset="100%" stopColor="#f3a95f" stopOpacity="0" />
           </radialGradient>
           <linearGradient id="wishLanternShade" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="#4a2a12" stopOpacity="0.26" />
@@ -108,6 +118,7 @@ const WishLantern = memo(function WishLantern() {
         />
         <ellipse className="wish-lantern__rim" cx="60" cy="16" rx="20" ry="5" />
         <ellipse className="wish-lantern__rim" cx="60" cy="134" rx="18" ry="5" />
+        <ellipse className="wish-lantern__flame-glow" cx="60" cy="96" rx="22" ry="26" fill="url(#wishLanternBurner)" />
         <g className="wish-lantern__flame">
           <path
             className="wish-lantern__flame-outer"
@@ -121,7 +132,7 @@ const WishLantern = memo(function WishLantern() {
   );
 });
 
-/** 12 GPU-only embers; each span rides transform + opacity, unmounted with the overlay. */
+/** 12 GPU-only embers anchored to the lantern's lower burner; unmounted with the overlay. */
 const WishEmbers = memo(function WishEmbers() {
   return (
     <div className="wish-embers">
@@ -152,10 +163,10 @@ const WishEmbers = memo(function WishEmbers() {
  * slip, validation, copy keys, and localStorage contract. The form and kept
  * keepsake are stacked in one grid cell so the stage height stays constant
  * across compose / launching / kept (zero footer bounce). Submitting runs a
- * self-contained 3-beat launch under one ref-backed sequence controller with
- * a 3.3s finish, a 4.2s hard fail-safe, and a calm ~350ms opacity crossfade
- * under reduced motion. A saved wish on load renders straight into the kept
- * night-sky state without replaying.
+ * self-contained sky-lantern launch under one ref-backed sequence controller
+ * with a 3.6s finish (3.5s flight), a 4.4s hard fail-safe, and a calm ~350ms
+ * opacity crossfade under reduced motion. A saved wish on load renders straight
+ * into the kept night-sky heart constellation without replaying.
  */
 export function WishSection() {
   const [initial] = useState<StoredWish | null>(() => readStoredWish());
@@ -470,37 +481,65 @@ export function WishSection() {
                   preserveAspectRatio="xMidYMid meet"
                   focusable="false"
                 >
-                  <path d="M56 98 L104 66 L150 82 M210 82 L256 66 L304 98 M126 128 L180 146 L234 128 M104 66 L94 32 M256 66 L266 32" />
-                  <circle cx="56" cy="98" r="1.4" />
-                  <circle cx="104" cy="66" r="1.8" />
-                  <circle cx="150" cy="82" r="1.3" />
-                  <circle cx="210" cy="82" r="1.3" />
-                  <circle cx="256" cy="66" r="1.8" />
-                  <circle cx="304" cy="98" r="1.4" />
-                  <circle cx="126" cy="128" r="1.3" />
-                  <circle cx="180" cy="146" r="1.6" />
-                  <circle cx="234" cy="128" r="1.3" />
-                  <circle cx="94" cy="32" r="1.1" />
-                  <circle cx="266" cy="32" r="1.1" />
+                  <path
+                    className="wish-kept__constellation-lines"
+                    pathLength={1}
+                    d="M180 44 L144 24 L100 34 L66 74 L98 118 L144 140 L180 162 L216 140 L262 118 L294 74 L260 34 L216 24 Z M66 74 L42 96 M294 74 L318 96 M180 44 L180 26"
+                  />
+                  <path
+                    className="wish-kept__constellation-star"
+                    pathLength={1}
+                    d="M180 6 C180.9 11.4 183.6 14.1 189 15 C183.6 15.9 180.9 18.6 180 24 C179.1 18.6 176.4 15.9 171 15 C176.4 14.1 179.1 11.4 180 6 Z"
+                  />
+                  <circle cx="180" cy="44" r="1.5" />
+                  <circle cx="144" cy="24" r="1.7" />
+                  <circle cx="100" cy="34" r="1.3" />
+                  <circle cx="66" cy="74" r="1.8" />
+                  <circle cx="98" cy="118" r="1.3" />
+                  <circle cx="144" cy="140" r="1.5" />
+                  <circle cx="180" cy="162" r="1.8" />
+                  <circle cx="216" cy="140" r="1.5" />
+                  <circle cx="262" cy="118" r="1.3" />
+                  <circle cx="294" cy="74" r="1.8" />
+                  <circle cx="260" cy="34" r="1.3" />
+                  <circle cx="216" cy="24" r="1.7" />
+                  <circle cx="42" cy="96" r="1.2" />
+                  <circle cx="318" cy="96" r="1.2" />
+                  <circle cx="86" cy="50" r="0.9" />
+                  <circle cx="274" cy="50" r="0.9" />
+                  <circle cx="128" cy="156" r="1" />
+                  <circle cx="232" cy="156" r="1" />
                 </svg>
-                <span className="wish-kept__flare">
-                  <svg viewBox="0 0 160 160" focusable="false">
-                    <path className="wish-kept__flare-ray" d="M80 3 V157 M3 80 H157" />
-                    <path
-                      className="wish-kept__flare-ray wish-kept__flare-ray--fine"
-                      d="M40 40 L60 60 M120 40 L100 60 M40 120 L60 100 M120 120 L100 100"
-                    />
-                    <circle className="wish-kept__flare-core" cx="80" cy="80" r="2.3" />
-                  </svg>
-                </span>
-                <span className="wish-kept__star-halo" />
-                <span className="wish-kept__star">
-                  <svg viewBox="0 0 120 120" focusable="false">
-                    <path
-                      d="M60 4 C64.5 40 80 55.5 116 60 C80 64.5 64.5 80 60 116 C55.5 80 40 64.5 4 60 C40 55.5 55.5 40 60 4 Z"
-                      fill="currentColor"
-                    />
-                  </svg>
+                <span className="wish-kept__heart-bloom" />
+                <span className="wish-kept__heart-aura" />
+                <span className="wish-kept__heart">
+                  <span className="wish-kept__heart-glyph">
+                    <svg viewBox="0 0 100 100" focusable="false">
+                      <defs>
+                        <linearGradient id="wishHeartGold" x1="18%" y1="6%" x2="82%" y2="96%">
+                          <stop offset="0%" stopColor="#fff2d4" />
+                          <stop offset="48%" stopColor="#e6be73" />
+                          <stop offset="100%" stopColor="#cc944d" />
+                        </linearGradient>
+                        <radialGradient id="wishHeartSheen" cx="36%" cy="28%" r="52%">
+                          <stop offset="0%" stopColor="#fffaf0" stopOpacity="0.8" />
+                          <stop offset="46%" stopColor="#ffe9bf" stopOpacity="0.22" />
+                          <stop offset="100%" stopColor="#ffe9bf" stopOpacity="0" />
+                        </radialGradient>
+                      </defs>
+                      <path
+                        className="wish-kept__heart-shape"
+                        d="M50 90 C42 82 12 62 8 37 C5 18 22 8 37 12 C44 14 49 21 50 30 C51 21 56 14 63 12 C78 8 95 18 92 37 C88 62 58 82 50 90 Z"
+                        fill="url(#wishHeartGold)"
+                      />
+                      <path
+                        className="wish-kept__heart-sheen"
+                        d="M50 90 C42 82 12 62 8 37 C5 18 22 8 37 12 C44 14 49 21 50 30 C51 21 56 14 63 12 C78 8 95 18 92 37 C88 62 58 82 50 90 Z"
+                        fill="url(#wishHeartSheen)"
+                      />
+                      <path className="wish-kept__heart-glint" d="M24 32 C23 23.5 29.5 17.5 38 17.5" />
+                    </svg>
+                  </span>
                 </span>
               </div>
 
