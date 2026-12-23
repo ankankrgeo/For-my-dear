@@ -169,10 +169,16 @@ export default function App() {
 
   const handleIntroReveal = useCallback((quick = false) => {
     setIntroSkipping(quick);
+    // Break the gate in the same render as the cover lift so the header, hero
+    // and keepsake mount underneath while the folio sweeps away.
+    setSealBroken(true);
     setIntroPhase('revealing');
   }, []);
 
   const handleIntroDone = useCallback(() => {
+    // Defensive: even if the overlay settles before its reveal callback (e.g.
+    // tab hidden mid-break), the keepsake must always be mounted when it leaves.
+    setSealBroken(true);
     setIntroPhase('done');
     setIntroSkipping(false);
     // At real midnight the full "Unsealing of 2027" follows the wax-break
