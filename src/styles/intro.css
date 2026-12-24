@@ -734,8 +734,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   width: min(100%, 30rem);
-  min-height: 3.35rem;
+  min-height: 4.25rem;
+  padding-inline: clamp(0.4rem, 2vw, 0.75rem);
   margin-top: clamp(0.55rem, 1.6vh, 0.95rem);
   color: var(--text-on-dark);
   font-family: var(--font-serif);
@@ -745,6 +747,7 @@
   line-height: 1.4;
   text-align: center;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .site-intro__tease-text {
@@ -1149,7 +1152,7 @@
   }
 
   .site-intro__tease {
-    min-height: 2.9rem;
+    min-height: 3.8rem;
     margin-top: 0.35rem;
   }
 

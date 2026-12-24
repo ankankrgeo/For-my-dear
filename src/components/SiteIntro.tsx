@@ -9,12 +9,49 @@ import { pad2, splitRemaining } from '../lib/time';
 export type SiteIntroPhase = 'active' | 'revealing' | 'done';
 
 export const LOCKED_SEAL_MESSAGES = [
-  'Still sealed until midnight, Jan 1.',
-  'Nice try — no peeking before 2027.',
-  'Patience. Good things wait for 12:00 AM.',
-  "That wax seal isn't budging early.",
-  'I admire the persistence… come back at midnight.',
+  'Amni amni ata khulbe nhhhhh',
+  'Angul byatha hoye jabe re, pore tahole amk tor angul phatiye dite lagbe',
+  'Incoming Suprise',
+  'Ashole wax the khub strong re.. khulte chache na, trust me amio try korchi',
+  'Ki mone hoi, ki ache atar pichone ?',
+  'Chintar bishoy... ekhono khole nh :)',
+  'Ata wax na superglue diye lagano, ar glue remover the sudhu amr kache ache',
+  'Tui toh dekhi time ar ageu dekhbi bole vebe niyechis, wait sweetuu :)',
+  'Akhono tap korchis, kintu time akhono ase ni :)',
+  'hehehehehehehehehehehe',
 ] as const;
+
+/** Fisher-Yates shuffle of 0..length-1. */
+function shuffledBag(length: number): number[] {
+  const bag = Array.from({ length }, (_, index) => index);
+  for (let i = bag.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+  return bag;
+}
+
+/** Pull the next index from the bag, reshuffling without an immediate repeat. */
+function drawFromBag(
+  bagRef: { current: number[] | null },
+  lastIndexRef: { current: number },
+  length: number,
+): number {
+  if (length <= 0) return 0;
+  if (bagRef.current === null) bagRef.current = shuffledBag(length);
+  let bag = bagRef.current;
+  if (bag.length === 0) {
+    bag = shuffledBag(length);
+    if (length > 1 && bag[0] === lastIndexRef.current) {
+      const swapWith = 1 + Math.floor(Math.random() * (length - 1));
+      [bag[0], bag[swapWith]] = [bag[swapWith], bag[0]];
+    }
+    bagRef.current = bag;
+  }
+  const next = bag.shift() ?? 0;
+  lastIndexRef.current = next;
+  return next;
+}
 
 interface SiteIntroProps {
   /** Which dedication sits under the seal: waiting ("sealed") or arrived ("opened"). */
@@ -194,8 +231,13 @@ export function SiteIntro({ mode, locked, remainingMs, onReveal, onDone }: SiteI
   onDoneRef.current = onDone;
 
   const [breaking, setBreaking] = useState(false);
-  const [teaseStep, setTeaseStep] = useState(0);
+  const [tease, setTease] = useState<{ index: number; count: number } | null>(null);
   const [wobbleKey, setWobbleKey] = useState(0);
+  const shuffleBag = useRef<number[] | null>(null);
+  if (shuffleBag.current === null) {
+    shuffleBag.current = shuffledBag(LOCKED_SEAL_MESSAGES.length);
+  }
+  const lastTeaseIndex = useRef(-1);
 
   const fromInitial = content.people.from.trim().charAt(0).toUpperCase() || 'A';
   const toInitial = content.people.to.trim().charAt(0).toUpperCase() || 'R';
@@ -216,9 +258,7 @@ export function SiteIntro({ mode, locked, remainingMs, onReveal, onDone }: SiteI
   const dialogLabel = `${kicker}. ${headlineText}${whisper ? ` ${whisper}` : ''} ${statusLine}`;
 
   const teaseMessage =
-    locked && teaseStep > 0
-      ? LOCKED_SEAL_MESSAGES[(teaseStep - 1) % LOCKED_SEAL_MESSAGES.length]
-      : '';
+    locked && tease ? LOCKED_SEAL_MESSAGES[tease.index] : '';
 
   const clearTimers = useCallback(() => {
     timers.current.forEach((timer) => window.clearTimeout(timer));
@@ -297,7 +337,8 @@ export function SiteIntro({ mode, locked, remainingMs, onReveal, onDone }: SiteI
         // Haptics are optional.
       }
       if (!reducedMotion) setWobbleKey((key) => key + 1);
-      setTeaseStep((step) => step + 1);
+      const nextIndex = drawFromBag(shuffleBag, lastTeaseIndex, LOCKED_SEAL_MESSAGES.length);
+      setTease((prev) => ({ index: nextIndex, count: (prev?.count ?? 0) + 1 }));
       return;
     }
 
@@ -662,8 +703,8 @@ export function SiteIntro({ mode, locked, remainingMs, onReveal, onDone }: SiteI
           </div>
 
           <div className="site-intro__tease">
-            {teaseMessage ? (
-              <span key={teaseStep} className="site-intro__tease-text">
+            {teaseMessage && tease ? (
+              <span key={tease.count} className="site-intro__tease-text">
                 {teaseMessage}
               </span>
             ) : null}
