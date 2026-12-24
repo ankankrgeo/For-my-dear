@@ -19,6 +19,7 @@ export const LOCKED_SEAL_MESSAGES = [
   'Tui toh dekhi time ar ageu dekhbi bole vebe niyechis, wait sweetuu :)',
   'Akhono tap korchis, kintu time akhono ase ni :)',
   'hehehehehehehehehehehe',
+  'Chinta koris na, sweetie :) Ata sudhu tor jonnoi banano',
 ] as const;
 
 /** Fisher-Yates shuffle of 0..length-1. */
